@@ -1,25 +1,12 @@
 ---
-import SiteLayout from '@layouts/SiteLayout.astro'
+import Holding from '@layouts/Holding.astro'
 ---
 
-<SiteLayout
-  title="404"
-  description="This page doesn't exist."
->
-  <section
-    class="page-container flex flex-1 flex-col items-center justify-center gap-8 py-28 text-center"
-  >
-    <div class="flex flex-col gap-3">
-      <p class="text-text-tertiary text-sm font-medium">404</p>
-      <h1 class="text-hero-name text-text-primary font-semibold">
-        Page not found
-      </h1>
-      <p class="text-text-secondary">This page doesn't exist or was moved.</p>
-    </div>
-
-    <div class="flex flex-wrap items-center justify-center gap-4">
-      <a href="/" class="btn-primary">Home</a>
-      <a href="/work/" class="btn-secondary">View work</a>
-    </div>
-  </section>
-</SiteLayout>
+<Holding title="arii.dev" noindex>
+  <p class="name">arii.dev</p>
+  <h1>redesigning.</h1>
+  <p class="lead">
+    the old pages are gone while the site gets a fresh start.
+    <a href="/" style="color: inherit">back to the home page</a>.
+  </p>
+</Holding>

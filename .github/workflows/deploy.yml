@@ -29,6 +29,7 @@ jobs:
           aws-region: ap-southeast-2
 
       # HTML, JSON, XML, TXT — never cache (upload first)
+      # --delete removes pages that no longer exist in the build
       - name: Sync HTML and config files to S3
         run: |
           aws s3 sync dist/ s3://${{ secrets.AWS_S3_BUCKET }} \
@@ -38,7 +39,8 @@ jobs:
             --include "*.xml" \
             --include "*.txt" \
             --cache-control "no-cache,no-store,must-revalidate" \
-            --metadata-directive REPLACE
+            --metadata-directive REPLACE \
+            --delete
 
       # Hashed assets (JS, CSS, fonts, images) — cache 1 year
       # --delete runs here last so nothing gets wrongly removed
