@@ -1,9 +1,0 @@
-/* src/styles/__root.css */
-@import "tailwindcss";
-@plugin "@tailwindcss/typography";
-@custom-variant dark (&:where(.dark, .dark *));
-@import "./fonts.css";
-@import "./variables.css";
-@import "./variables-dark.css";
-@import "./theme.css";
-@import "./global.css";
