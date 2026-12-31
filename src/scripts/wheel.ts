@@ -388,7 +388,12 @@ function tick() {
   osc.start(now)
   osc.stop(now + 0.02)
 }
-const showSound = () => ticker.setAttribute('aria-pressed', String(sound))
+const showSound = () => {
+  ticker.setAttribute('aria-pressed', String(sound))
+  ticker.title = sound
+    ? 'wheel sound is on, click to mute'
+    : 'wheel is muted, click for sound'
+}
 showSound()
 ticker.addEventListener('click', () => {
   sound = !sound

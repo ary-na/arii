@@ -145,7 +145,23 @@ const schema = isArticle
             about
           </a>
           <button type="button" id="find-open">find</button>
-          <button type="button" id="tick" aria-pressed="false">sound</button>
+          <button
+            type="button"
+            id="tick"
+            aria-pressed="false"
+            aria-label="wheel sound"
+            title="wheel is muted, click for sound"
+          >
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+              <path class="speaker" d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"
+              ></path>
+              <path class="off" d="m16 9.5 5 5m0-5-5 5"></path>
+              <path
+                class="on"
+                d="M15.5 9a4.2 4.2 0 0 1 0 6M18.3 6.2a8.2 8.2 0 0 1 0 11.6"
+              ></path>
+            </svg>
+          </button>
         </div>
       </nav>
       <main id="stage">

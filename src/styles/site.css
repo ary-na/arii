@@ -221,10 +221,28 @@ button {
 .years [aria-current] {
   font-weight: 700;
 }
+/* the speaker is crossed out while the wheel is muted */
+#tick {
+  min-width: 44px;
+  margin-left: -11px;
+  justify-content: center;
+}
+#tick path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#tick .speaker {
+  fill: currentColor;
+}
 #tick[aria-pressed='true'] {
   color: var(--ink);
-  text-decoration: underline;
-  text-underline-offset: 5px;
+}
+#tick[aria-pressed='true'] .off,
+#tick[aria-pressed='false'] .on {
+  display: none;
 }
 #find {
   inset-inline: var(--gap);
