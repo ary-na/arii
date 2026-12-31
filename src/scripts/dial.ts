@@ -14,6 +14,8 @@ const GRIP = 3.4 // how firmly a notch holds: 1 is a smooth wheel
 const COAST = 240 // how long a throw takes to run down, in milliseconds
 const ROLL = 4 // the least it rolls to bring on a new set
 const QUARTER = Math.round(Math.PI / 2 / STEP) // a quarter of the way round
+const PULL = 62 // the spring it rolls on: how hard it pulls
+const SLOW = 14 // and how much it is held back
 const RUSH = 28 // the fastest it goes round, in items a second
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
@@ -44,6 +46,28 @@ function spring(
     x += v * dt
   }
   return [x, v]
+}
+
+/**
+ * The way a new set rolls onto the wheel, for other things to move along with:
+ * the same spring and curve, from `turn` radians round the drum to flat. `way` is
+ * 1 for things that come up from below, -1 for down from above.
+ */
+export function rollOn(way: number, turn = 1.05, radius = 170) {
+  const frames: Keyframe[] = []
+  let [left, speed] = [1, 0]
+  for (let ms = 0; ms <= 800; ms += 20) {
+    const angle = left * turn
+    const y = Math.sin(angle) * radius * way
+    const z = (Math.cos(angle) - 1) * radius
+    frames.push({
+      opacity: Math.min(1, Math.max(0, 1.25 - Math.abs(left) * 1.25)),
+      transform: `perspective(${EYE}px) translateY(${y.toFixed(1)}px) translateZ(${z.toFixed(1)}px) rotateX(${(-angle * way).toFixed(4)}rad)`,
+    })
+    ;[left, speed] = spring(left, speed, 20, PULL, SLOW)
+  }
+  frames.push({ opacity: 1, transform: 'none' })
+  return { frames, duration: 820 }
 }
 
 /** Hold back anything close to a notch, and hurry through the gap between two. */
@@ -333,7 +357,7 @@ export class Dial {
     if (this.#roll) {
       const r = this.#roll
       const before = Math.floor(r.left)
-      ;[r.left, r.speed] = spring(r.left, r.speed, ms, 62, 14, RUSH)
+      ;[r.left, r.speed] = spring(r.left, r.speed, ms, PULL, SLOW, RUSH)
       if (Math.floor(r.left) !== before && r.left > 0) this.on.tick()
       if (Math.abs(r.left) < 0.004 && Math.abs(r.speed) < 0.05) {
         for (const { copy } of r.strip) copy.remove()

@@ -5,7 +5,7 @@
  * spinning. Without it the links still work.
  */
 
-import { Dial } from './dial'
+import { Dial, rollOn } from './dial'
 
 type Page = { title: string; label: string; html: string }
 
@@ -66,13 +66,15 @@ function whereIs(href: string, items: Element[]) {
 // ---- the two wheels ----
 
 let turned = false // to something that is not open yet
+let heading = 1 // which way the titles last went: 1 for up, -1 for down
 const start = inTopic(everything)
 const titles = new Dial(
   $<HTMLElement>('#wheel'),
   start,
   whereIs(post(), start),
   {
-    pass(i, _, aimed) {
+    pass(i, way, aimed) {
+      heading = way
       if (aimed) return
       turned = true
       mark(titles.items[i])
@@ -104,6 +106,7 @@ const topics = new Dial(
 function pick(i: number, way: number) {
   const items = inTopic(i)
   titles.set(items, whereIs(post(), items), way, all)
+  heading = way
   turned = true
   mark(titles.items[titles.at], i)
   relink(stage)
@@ -202,31 +205,39 @@ function render(page: Page, focus: boolean) {
   el.innerHTML = page.html
   relink(el)
   watch(el)
-  stage.replaceChildren(el)
+  const [old, ...older] = stage.querySelectorAll<HTMLElement>('.page')
+  for (const page of older) page.remove()
+  stage.prepend(el)
   split.classList.remove('reading')
   document.title = page.title
   if (focus) el.focus({ preventScroll: true })
-  if (!calm.matches) appear(el)
+  if (calm.matches) old?.remove()
+  else roll(el, old)
 }
 
-/** The parts of a page drop in one after the other, from the top down. */
-function appear(el: HTMLElement) {
+/**
+ * The page turns like the wheel did, and the same way: the old one rolls off, and
+ * the parts of the new one roll on after each other, from the top down.
+ */
+function roll(el: HTMLElement, old?: HTMLElement) {
+  if (old) {
+    old.inert = true
+    old.ariaHidden = 'true'
+    old.animate(
+      { opacity: 0, transform: `translateY(${-50 * heading}px)` },
+      { duration: 170, easing: 'ease-in', fill: 'forwards' },
+    ).onfinish = () => old.remove()
+  }
   const parts = [...el.querySelectorAll('.sheet > *')]
   const end = el.getBoundingClientRect().bottom
   const seen = parts.filter((part) => part.getBoundingClientRect().top < end)
+  const { frames, duration } = rollOn(heading)
   seen.forEach((part, i) =>
-    part.animate(
-      [
-        { opacity: 0, transform: 'translateY(-14px)' },
-        { opacity: 1, transform: 'none' },
-      ],
-      {
-        duration: 380,
-        delay: i * Math.min(70, 600 / seen.length),
-        easing: 'cubic-bezier(.2,.7,.3,1)',
-        fill: 'backwards',
-      },
-    ),
+    part.animate(frames, {
+      duration,
+      delay: 90 + i * Math.min(55, 450 / seen.length),
+      fill: 'backwards',
+    }),
   )
 }
 
@@ -281,6 +292,7 @@ function go(href: string, { push = true, focus = false } = {}) {
   const known = all.some((a) => hrefOf(a) === wanted)
   if (!known && href !== '/about/') return false
   if (push && href !== open) history.pushState({ href }, '', href)
+  heading = Math.sign(place(wanted) - titles.at) || 1
   show(href, { focus })
   if (!known) return true
   // the home page, and anything outside the category, need every title
