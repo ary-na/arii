@@ -380,20 +380,14 @@ function grow(out: boolean) {
         ],
         time,
       ),
-      // the icon and the text ride along with the left edge
-      ...[find.querySelector('.glass')!, box].map((el) =>
-        el.animate(
-          [
-            { transform: `translateX(${left}px)` },
-            {
-              transform: `translateX(${left}px)`,
-              offset: 0.34,
-              easing: stretch,
-            },
-            { transform: 'none' },
-          ],
-          time,
-        ),
+      // the text rides along with the left edge
+      box.animate(
+        [
+          { transform: `translateX(${left}px)` },
+          { transform: `translateX(${left}px)`, offset: 0.34, easing: stretch },
+          { transform: 'none' },
+        ],
+        time,
       ),
       box.animate(
         [

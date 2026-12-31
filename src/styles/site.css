@@ -261,16 +261,8 @@ button {
 #find input {
   width: 100%;
   height: 100%;
-  padding: 0 20px 0 calc(var(--tall) - 2px);
+  padding: 0 20px;
   outline: 0; /* the box itself is the focus ring */
-}
-/* centred in the bubble the box grows from */
-#find .glass {
-  position: absolute;
-  left: calc((var(--tall) - 22px) / 2);
-  top: calc((var(--tall) - 22px) / 2);
-  color: var(--soft);
-  pointer-events: none;
 }
 #find input::placeholder {
   color: var(--soft);
