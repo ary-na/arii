@@ -126,6 +126,8 @@ export class Dial {
 
   #row = 1
   #middle = 0
+  #left = 0
+  #wide = 0
   #reach = 0 // whole items that show either side of the middle
   #seen: HTMLElement[] = []
   #fitted = new WeakSet<Element>()
@@ -141,15 +143,22 @@ export class Dial {
     readonly most: number, // items to show either side of the middle, if they fit
   ) {
     this.at = this.#pos = Math.max(0, at)
-    new ResizeObserver(() => this.measure()).observe(el)
+    new ResizeObserver(() => this.measure(false)).observe(el)
     document.fonts?.ready.then(() => this.measure())
     this.#listen()
   }
 
-  measure() {
+  /** `all` when the text can have changed size, not only the room around it. */
+  measure(all = true) {
     this.#row = this.items[0]?.offsetHeight || this.#row
     this.#middle = this.el.clientHeight / 2
-    this.#fitted = new WeakSet()
+    this.#left = this.el.offsetLeft
+    const wide = this.el.clientWidth
+    if (all || wide !== this.#wide) {
+      this.#wide = wide
+      this.#fitted = new WeakSet()
+      this.#fit([...this.el.children] as HTMLElement[])
+    }
     // only show what fits whole; the padding is room kept for what is around it
     const style = getComputedStyle(this.el)
     const room =
@@ -163,11 +172,11 @@ export class Dial {
   /** Where the words in the middle start and end, from the left of the list. */
   get words() {
     const item = this.items[this.at]
-    if (item && !this.#fitted.has(item)) this.#fit(item)
+    if (item && !this.#fitted.has(item)) this.#fit([item])
     const { left = 0, right = 0 } = this.#words.get(item) ?? {}
     return {
-      left: this.el.offsetLeft + left,
-      right: this.el.offsetLeft + right,
+      left: this.#left + left,
+      right: this.#left + right,
     }
   }
 
@@ -259,7 +268,6 @@ export class Dial {
     this.#roll = this.#hand = this.#grab = this.#touch = null
     this.#aim = -1
     this.#speed = 0
-    this.el.style.filter = ''
   }
 
   /** How many items come on ahead of the middle one. */
@@ -277,6 +285,7 @@ export class Dial {
     copy.inert = true
     copy.dataset.copy = ''
     copy.style.visibility = ''
+    if (this.#fitted.has(item)) this.#fitted.add(copy) // the size came along
     this.el.append(copy)
     return copy
   }
@@ -352,7 +361,7 @@ export class Dial {
     const over = Math.max(0, far - this.#reach) / FADE
     item.style.visibility = over < 1 ? 'visible' : ''
     if (over >= 1) return
-    if (!this.#fitted.has(item)) this.#fit(item)
+    if (!this.#fitted.has(item)) this.#fit([item])
     const { y, z } = this.#curve(d)
     const top = this.#middle - this.#row / 2
     item.style.transform = calm.matches
@@ -364,23 +373,33 @@ export class Dial {
     )
   }
 
-  /** Shrink long text to fit on one line, down to 13px. */
-  #fit(item: HTMLElement) {
+  /**
+   * Shrink long text to fit on one line, down to 13px. Everything is changed first
+   * and then read, so the browser only has to lay it out once.
+   */
+  #fit(items: HTMLElement[]) {
     const range = document.createRange()
-    item.style.cssText += ';font-size:;font-weight:700;transform:none'
-    const style = getComputedStyle(item)
-    const room =
-      item.clientWidth -
-      parseFloat(style.paddingLeft) -
-      parseFloat(style.paddingRight)
-    range.selectNodeContents(item)
-    const width = range.getBoundingClientRect().width
-    item.style.fontWeight = ''
-    if (width > room)
-      item.style.fontSize = `${Math.max(13, (parseFloat(style.fontSize) * room) / width)}px`
-    const left = parseFloat(style.paddingLeft)
-    this.#words.set(item, { left, right: left + Math.min(width, room) })
-    this.#fitted.add(item)
+    for (const item of items)
+      item.style.cssText += ';font-size:;font-weight:700;transform:none'
+    const sizes = items.map((item) => {
+      const style = getComputedStyle(item)
+      range.selectNodeContents(item)
+      const left = parseFloat(style.paddingLeft)
+      return {
+        left,
+        room: item.clientWidth - left - parseFloat(style.paddingRight),
+        width: range.getBoundingClientRect().width,
+        font: parseFloat(style.fontSize),
+      }
+    })
+    items.forEach((item, i) => {
+      const { left, room, width, font } = sizes[i]
+      item.style.fontWeight = ''
+      if (width > room)
+        item.style.fontSize = `${Math.max(13, (font * room) / width)}px`
+      this.#words.set(item, { left, right: left + Math.min(width, room) })
+      this.#fitted.add(item)
+    })
   }
 
   // ---- moving ----
@@ -389,12 +408,12 @@ export class Dial {
     if (this.#running) return
     this.#running = true
     this.on.start()
-    this.#time = performance.now()
+    this.#time = 0
     requestAnimationFrame(this.#frame)
   }
 
   #frame = (now: number) => {
-    const ms = Math.min(50, Math.max(0, now - this.#time))
+    const ms = this.#time ? Math.min(50, Math.max(0, now - this.#time)) : 16
     this.#time = now
     let busy = false
 
@@ -406,11 +425,7 @@ export class Dial {
       if (Math.abs(r.left) < 0.004 && Math.abs(r.speed) < 0.05) {
         for (const { copy } of r.strip) copy.remove()
         this.#roll = null
-        this.el.style.filter = ''
       } else {
-        // a little blur while it rushes past
-        const blur = Math.max(0, -r.speed / RUSH - 0.4)
-        this.el.style.filter = blur ? `blur(${blur.toFixed(2)}px)` : ''
         busy = true
       }
     }

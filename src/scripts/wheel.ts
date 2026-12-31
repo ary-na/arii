@@ -6,6 +6,7 @@
  */
 
 import { Dial, rollOn } from './dial'
+import { lost } from './lost'
 import { pull } from './pull'
 import { Underline } from './underline'
 
@@ -104,7 +105,7 @@ const topics = new Dial(
 )
 
 const line = new Underline(
-  $<SVGSVGElement>('.underline'),
+  $<HTMLElement>('.underline'),
   () => [topics.words, titles.words],
   () => titles.turning || topics.turning,
 )
@@ -187,6 +188,7 @@ function relink(el: Element) {
 }
 
 function render(page: Page, focus: boolean) {
+  shown = performance.now()
   focus ||= stage.contains(document.activeElement)
   const el = document.createElement('div')
   el.className = 'page'
@@ -221,6 +223,7 @@ function roll(el: HTMLElement, old?: HTMLElement) {
   const size = Math.max(0, Math.min(1, (now - rolled - 80) / 420))
   rolled = now
   if (size < 0.4) old?.remove()
+  if (size < 0.2) return // too fast to see it roll
   if (old) {
     old.inert = true
     old.ariaHidden = 'true'
@@ -288,6 +291,10 @@ function mark(topic = topics.goal) {
   for (const el of marked) el.setAttribute('aria-current', 'page')
 }
 
+const GAP = 65 // the least time between two pages, in milliseconds
+let shown = 0
+let later: ReturnType<typeof setTimeout> | undefined
+
 /** Put a page on the right. Quick spins skip pages that have not arrived yet. */
 async function show(href: string, { focus = false } = {}) {
   if (href === open) return
@@ -296,7 +303,12 @@ async function show(href: string, { focus = false } = {}) {
   const page = load(href)
   try {
     const ready = page instanceof Promise ? await page : page
-    if (open === href) render(ready, focus)
+    if (open !== href) return
+    // one at a time on a fast wheel, so that it never has to wait for a page
+    clearTimeout(later)
+    const wait = shown + GAP - performance.now()
+    if (wait <= 0 || focus) return render(ready, focus)
+    later = setTimeout(() => open === href && render(ready, focus), wait)
   } catch {
     if (open === href) location.assign(href)
   }
@@ -587,4 +599,6 @@ document.fonts.ready.then(() => {
   new ResizeObserver(() => line.fit()).observe(titles.el)
   topics.arrive()
   titles.arrive()
+  const digits = stage.querySelector<HTMLElement>('.lost')
+  if (digits) lost(digits, tick)
 })
