@@ -110,7 +110,7 @@ button {
   position: absolute;
   inset: 0;
   background: radial-gradient(
-    130% min(360px, 50cqh) at 50% calc(50% + var(--top) / 2),
+    105% min(260px, 42cqh) at 50% calc(50% + var(--top) / 2),
     color-mix(in oklab, var(--desk) 0%, var(--front)) 0%,
     color-mix(in oklab, var(--desk) 1%, var(--front)) 10%,
     color-mix(in oklab, var(--desk) 6%, var(--front)) 20%,
