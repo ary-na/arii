@@ -23,7 +23,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)')
 type Events = {
   /** The item in the middle changed. `aimed` when a click or key is behind it. */
   pass(i: number, way: number, aimed: boolean): void
-  /** It came to a stop, at least for now. */
+  /** It came to a stop. */
   rest(): void
   tick(): void
   /** True while it cannot be turned. */
@@ -50,10 +50,12 @@ function spring(
 
 /**
  * The way a new set rolls onto the wheel, for other things to move along with:
- * the same spring and curve, from `turn` radians round the drum to flat. `way` is
- * 1 for things that come up from below, -1 for down from above.
+ * the same spring and curve. `way` is 1 for things that come up from below, -1 for
+ * down from above. `size` is 1 for a full roll and less for a quick, small one.
  */
-export function rollOn(way: number, turn = 1.05, radius = 170) {
+export function rollOn(way: number, size: number) {
+  const turn = 0.3 + 0.75 * size // where it starts, in radians round the drum
+  const radius = 170
   const frames: Keyframe[] = []
   let [left, speed] = [1, 0]
   for (let ms = 0; ms <= 800; ms += 20) {
@@ -61,13 +63,13 @@ export function rollOn(way: number, turn = 1.05, radius = 170) {
     const y = Math.sin(angle) * radius * way
     const z = (Math.cos(angle) - 1) * radius
     frames.push({
-      opacity: Math.min(1, Math.max(0, 1.25 - Math.abs(left) * 1.25)),
+      opacity: Math.min(1, 1 - (Math.abs(left) * 1.25 - 0.25) * size),
       transform: `perspective(${EYE}px) translateY(${y.toFixed(1)}px) translateZ(${z.toFixed(1)}px) rotateX(${(-angle * way).toFixed(4)}rad)`,
     })
     ;[left, speed] = spring(left, speed, 20, PULL, SLOW)
   }
   frames.push({ opacity: 1, transform: 'none' })
-  return { frames, duration: 820 }
+  return { frames, duration: 200 + 620 * size }
 }
 
 /** Hold back anything close to a notch, and hurry through the gap between two. */
@@ -129,10 +131,6 @@ export class Dial {
     this.#reach = this.most
     while (this.#reach > 0 && this.#edge(this.#reach) > room) this.#reach--
     this.#draw()
-  }
-
-  get moving() {
-    return this.#running
   }
 
   /** The item it is on, or on its way to. */

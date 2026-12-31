@@ -43,8 +43,6 @@ const inTopic = (i: number) => {
   return arrange(topic ? all.filter((a) => a.dataset.topic === topic) : all)
 }
 
-const WAIT = 160 // how long a wheel is still before its post opens, in milliseconds
-
 /** The page on the right. */
 let open = split.dataset.href!
 
@@ -65,7 +63,6 @@ function whereIs(href: string, items: Element[]) {
 
 // ---- the two wheels ----
 
-let turned = false // to something that is not open yet
 let heading = 1 // which way the titles last went: 1 for up, -1 for down
 const start = inTopic(everything)
 const titles = new Dial(
@@ -76,10 +73,10 @@ const titles = new Dial(
     pass(i, way, aimed) {
       heading = way
       if (aimed) return
-      turned = true
-      mark(titles.items[i])
+      show(hrefOf(titles.items[i]))
+      warm(i)
     },
-    rest,
+    rest: settle,
     tick: () => tick(),
     closed,
   },
@@ -95,20 +92,21 @@ const topics = new Dial(
     pass(i, way, aimed) {
       if (!aimed) pick(i, way)
     },
-    rest,
+    rest: settle,
     tick: () => tick(),
     closed,
   },
   names.length > 5 ? 2 : 3,
 )
 
-/** Roll the titles of a category onto the right wheel. */
+/** Roll the titles of a category onto the right wheel, and open its newest post. */
 function pick(i: number, way: number) {
   const items = inTopic(i)
   titles.set(items, whereIs(post(), items), way, all)
   heading = way
-  turned = true
-  mark(titles.items[titles.at], i)
+  const newest = titles.items[titles.at]
+  if (newest && place(post()) < 0) show(hrefOf(newest))
+  mark(i)
   relink(stage)
 }
 
@@ -119,27 +117,10 @@ function choose(i: number) {
   topics.spin(i)
 }
 
-/** Turn the wheel to a title. It opens when the wheel stops. */
-function turnTo(a: HTMLElement) {
-  if (!titles.items.includes(a)) choose(everything)
-  turned = true
-  mark(a)
-  titles.spin(titles.items.indexOf(a))
-}
-
-/** A wheel stopped. Wait a moment, in case it is only between two pushes. */
-let resting = 0
-function rest() {
-  clearTimeout(resting)
-  resting = window.setTimeout(settle, turned ? WAIT : 0)
-}
-
-/** Both wheels have stopped: open what is in the middle. */
+/** A wheel stopped: catch up on what was skipped on the way. */
 function settle() {
-  if (titles.moving || topics.moving) return
   const here = titles.items[titles.at]
-  if (turned && here && hrefOf(here) !== post()) show(hrefOf(here))
-  turned = false
+  if (here && place(post()) >= 0 && hrefOf(here) !== post()) show(hrefOf(here))
   if (history.state?.href !== open)
     history.replaceState({ href: open }, '', open)
   const name = here?.textContent?.trim() ?? ''
@@ -219,7 +200,13 @@ function render(page: Page, focus: boolean) {
  * The page turns like the wheel did, and the same way: the old one rolls off, and
  * the parts of the new one roll on after each other, from the top down.
  */
+let rolled = 0
 function roll(el: HTMLElement, old?: HTMLElement) {
+  // the faster the titles go by, the quicker and smaller the roll
+  const now = performance.now()
+  const size = Math.max(0, Math.min(1, (now - rolled - 80) / 420))
+  rolled = now
+  if (size < 0.4) old?.remove()
   if (old) {
     old.inert = true
     old.ariaHidden = 'true'
@@ -231,11 +218,11 @@ function roll(el: HTMLElement, old?: HTMLElement) {
   const parts = [...el.querySelectorAll('.sheet > *')]
   const end = el.getBoundingClientRect().bottom
   const seen = parts.filter((part) => part.getBoundingClientRect().top < end)
-  const { frames, duration } = rollOn(heading)
+  const { frames, duration } = rollOn(heading, size)
   seen.forEach((part, i) =>
     part.animate(frames, {
       duration,
-      delay: 90 + i * Math.min(55, 450 / seen.length),
+      delay: size * (90 + i * Math.min(55, 450 / seen.length)),
       fill: 'backwards',
     }),
   )
@@ -255,18 +242,16 @@ function watch(el: HTMLElement) {
   )
 }
 
-const titleOf = (href: string) => all.find((a) => hrefOf(a) === href)
 let marked: Element[] = []
 
-/** Show which title, category and page are open, or about to be. */
-function mark(
-  title: HTMLElement | undefined = titleOf(post()),
-  topic = topics.goal,
-) {
+/** Show which title, category and page are open. */
+function mark(topic = topics.goal) {
   for (const el of marked) el.removeAttribute('aria-current')
-  marked = [title, names[topic], open === '/about/' ? about : undefined].filter(
-    (el) => el !== undefined,
-  )
+  marked = [
+    all.find((a) => hrefOf(a) === post()),
+    names[topic],
+    open === '/about/' ? about : undefined,
+  ].filter((el) => el !== undefined)
   for (const el of marked) el.setAttribute('aria-current', 'page')
 }
 
@@ -297,8 +282,6 @@ function go(href: string, { push = true, focus = false } = {}) {
   if (!known) return true
   // the home page, and anything outside the category, need every title
   if (href === '/' || place(wanted) < 0) choose(everything)
-  turned = false
-  mark()
   if (place(wanted) !== titles.goal) titles.spin(place(wanted))
   else settle()
   return true
@@ -341,7 +324,7 @@ addEventListener('keydown', (e) => {
     const i = dial.clamp(dial.goal + step)
     if (dial.el.contains(target)) dial.items[i].focus({ preventScroll: true })
     if (onTopics) choose(i)
-    else turnTo(titles.items[i])
+    else go(hrefOf(titles.items[i]), { push: false })
   } else if (e.key === 'ArrowLeft' && titles.el.contains(target)) {
     names[topics.at]?.focus({ preventScroll: true })
   } else if (e.key === 'ArrowRight' && onTopics) {
@@ -498,7 +481,7 @@ box.addEventListener('input', () => {
     all.find((a) => a.dataset.year === text)
   if (found) {
     delete find.dataset.miss
-    turnTo(found)
+    go(hrefOf(found), { push: false })
   } else {
     find.dataset.miss = ''
     status.textContent = 'no title matches'
