@@ -635,8 +635,8 @@ details[open] > summary > .tri {
 .lost {
   --row: 84px;
   display: flex;
-  height: calc(3 * var(--row));
-  margin-block: 0 20px;
+  height: var(--row);
+  margin: 0 0 20px -0.07em; /* the 4 starts right above the title */
   font-size: var(--row);
   font-weight: 700;
   line-height: var(--row);
@@ -656,29 +656,7 @@ details[open] > summary > .tri {
   inset: 0 0 auto;
   height: var(--row);
   text-align: center;
-  color: var(--line);
   visibility: hidden; /* dial.ts shows the ones in sight */
-}
-.digit .on {
-  color: var(--ink);
-}
-/* the line under each, which join into one when all three are still */
-.digit::after {
-  content: '';
-  position: absolute;
-  inset: calc(2 * var(--row)) 0 auto;
-  height: 3px;
-  background: var(--ink);
-  transform: scaleX(0.7);
-  opacity: 0.3;
-  transition:
-    transform 0.25s ease-out,
-    opacity 0.25s;
-}
-.still .digit::after {
-  transform: none;
-  opacity: 1;
-  transition: 0.9s cubic-bezier(0.3, 0, 0.1, 1) 0.5s;
 }
 @media (max-width: 1239px) {
   .lost {
@@ -695,17 +673,8 @@ html:not(.js) {
   .foot button {
     display: none;
   }
-  .lost {
-    height: var(--row);
-  }
   .digit .on {
     visibility: visible;
-  }
-  .digit::after {
-    top: auto;
-    bottom: 0;
-    transform: none;
-    opacity: 1;
   }
   #wheel {
     left: 0;

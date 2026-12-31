@@ -1,7 +1,6 @@
 /**
- * The line under the open category and title. While a wheel turns it parts into
- * two, one under each. Once both have been still for a moment, the ends move back
- * together.
+ * The line under the open category and title. It goes away when a wheel turns. Once
+ * both have been still for a moment, it comes back as two halves that meet.
  */
 
 type Span = { left: number; right: number }
@@ -83,8 +82,8 @@ export class Underline {
     const [a, b, c, d] = this.#at
     const middle = (b + c) / 2
     const half = ((c - b) / 2) * Math.max(0, this.#apart)
-    // faint while words pass through it, so it never looks like a strikethrough
-    this.el.style.opacity = `${1 - 0.7 * Math.min(1, Math.max(0, this.#apart))}`
+    // gone as soon as a wheel turns, and back as the two halves meet
+    this.el.style.opacity = `${Math.min(1, Math.max(0, 1 - 1.6 * this.#apart))}`
     // only moved and stretched, which the graphics chip does by itself
     const put = (line: HTMLElement, from: number, to: number) =>
       (line.style.transform = `translateX(${from.toFixed(2)}px) scaleX(${((to - from) / LONG).toFixed(5)})`)
