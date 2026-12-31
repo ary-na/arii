@@ -9,7 +9,7 @@
   color-scheme: light dark;
   --paper: light-dark(#fff, #1e1e20);
   --desk: light-dark(#e9e9ed, #141416);
-  --front: light-dark(#fefefe, #323238);
+  --front: light-dark(#f7f7f9, #28282d);
   --band: light-dark(#dedee3, #3b3b41);
   --ink: light-dark(#1b1b1e, #e9e9e7);
   --soft: light-dark(#55555c, #a8a8ae);
@@ -520,6 +520,7 @@ details[open] > summary > .tri {
   }
   #find {
     top: 52px; /* below the top bar, so the links stay in reach */
+    inset-inline: var(--side);
     bottom: auto;
     --tall: 44px;
   }
