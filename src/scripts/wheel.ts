@@ -332,6 +332,14 @@ function go(href: string, { push = true, focus = false } = {}) {
   return true
 }
 
+/** Back to the top of the page, and open a closed wheel there. */
+function toTop() {
+  const page = stage.firstElementChild!
+  if (page.scrollTop <= 0) return unfold()
+  opening = true
+  page.scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' })
+}
+
 document.addEventListener('click', (e) => {
   const a = (e.target as Element).closest<HTMLAnchorElement>('a[href^="/"]')
   if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
@@ -339,15 +347,13 @@ document.addEventListener('click', (e) => {
   if (a.hasAttribute('aria-current')) {
     // the open title: back to the top, which also opens a closed wheel
     e.preventDefault()
-    const page = stage.firstElementChild!
-    if (page.scrollTop <= 0) return unfold()
-    opening = true
-    page.scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' })
+    toTop()
   } else if (go(hrefOf(a), { focus: stage.contains(a) })) e.preventDefault()
 })
 
 names.forEach((name, i) =>
   name.addEventListener('click', () => {
+    if (closed()) return toTop()
     if (topics.dragged || i === topics.goal) return
     choose(i)
   }),
@@ -583,6 +589,22 @@ ticker.addEventListener('click', () => {
   showSound()
   tick()
 })
+
+// ---- light and dark ----
+
+const theme = $<HTMLButtonElement>('#theme')
+const night = matchMedia('(prefers-color-scheme: dark)')
+const root = document.documentElement
+
+function setTheme(dark: boolean) {
+  root.dataset.theme = dark ? 'dark' : 'light'
+  theme.setAttribute('aria-pressed', String(dark))
+  theme.title = dark ? 'switch to light' : 'switch to dark'
+}
+setTheme(root.dataset.theme === 'dark')
+// only for this visit: the site always opens the way the device is set
+theme.addEventListener('click', () => setTheme(root.dataset.theme !== 'dark'))
+night.addEventListener('change', () => setTheme(night.matches))
 
 // ---- start ----
 

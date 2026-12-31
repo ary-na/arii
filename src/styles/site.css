@@ -5,6 +5,43 @@
   font-display: swap;
 }
 
+/* known as colours, so that they can fade from light to dark */
+@property --paper {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #888;
+}
+@property --desk {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #888;
+}
+@property --front {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #888;
+}
+@property --ink {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #888;
+}
+@property --soft {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #888;
+}
+@property --line {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #888;
+}
+@property --wash {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #888;
+}
+
 :root {
   color-scheme: light dark;
   --paper: light-dark(#fff, #1e1e20);
@@ -15,6 +52,15 @@
   --line: light-dark(#dfdfe3, #343438);
   --wash: light-dark(#f3f3f5, #29292c);
   --mono: ui-monospace, Menlo, Consolas, monospace;
+  transition: 0.4s ease;
+  transition-property: --paper, --desk, --front, --ink, --soft, --line, --wash;
+}
+/* set in the head of the page from the device, and by the sun and moon */
+[data-theme='light'] {
+  color-scheme: light;
+}
+[data-theme='dark'] {
+  color-scheme: dark;
 }
 
 * {
@@ -247,12 +293,14 @@ button {
 }
 /* the speaker is crossed out while the wheel is muted */
 #find-open,
-#tick {
+#tick,
+#theme {
   min-width: 44px;
   margin-left: -11px;
   justify-content: center;
 }
-#tick {
+#tick,
+#theme {
   margin-left: -18px;
 }
 .glass,
@@ -272,6 +320,40 @@ button {
 #tick[aria-pressed='true'] .off,
 #tick[aria-pressed='false'] .on {
   display: none;
+}
+/* the sun shrinks its rays away and grows into a moon as the bite moves in */
+#theme svg {
+  overflow: visible;
+}
+#theme svg * {
+  transform-origin: 12px 12px;
+  transition: transform 0.6s cubic-bezier(0.3, 1.3, 0.5, 1);
+}
+#theme .disc {
+  fill: currentColor;
+  transform: scale(0.52);
+}
+#theme .bite {
+  fill: #000;
+  transform: translate(12px, -12px);
+}
+#theme .rays {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+[data-theme='dark'] #theme :is(.disc, .bite) {
+  transform: none;
+}
+[data-theme='dark'] #theme .rays {
+  transform: rotate(90deg) scale(0);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root,
+  #theme svg * {
+    transition: none;
+  }
 }
 #find {
   --tall: 48px;
@@ -563,30 +645,31 @@ details[open] > summary > .tri {
     --top: 0px;
     grid-template-rows: 58px minmax(0, 1fr);
   }
-  .reading :is(.drum, .underline) {
+  .reading .drum {
     opacity: 0;
   }
-  .reading #wheel {
-    left: calc(var(--side) - 8px);
-    right: calc(var(--side) + 52px);
-  }
-  .reading #wheel a {
-    padding-right: 8px;
-  }
-  .reading #wheel a:not([aria-current]) {
+  /* the open category and title stay where they were on the wheel */
+  .reading :is(#topics, #wheel) > :not([aria-current]) {
     opacity: 0 !important;
     pointer-events: none;
   }
-  .reading :is(.site, #topics, #find-open, #tick) {
+  .reading :is(.site, .foot) {
     display: none;
   }
-  .reading .foot {
-    top: 7px;
-  }
   /* the about page has no title on the wheel, so the site name fills the bar */
-  .reading:not(:has(#wheel [aria-current])) .site {
-    display: inline-flex;
-    top: 7px;
+  .reading:not(:has(#wheel [aria-current])) {
+    #topics,
+    .underline {
+      display: none;
+    }
+    .site,
+    .foot {
+      display: flex;
+      top: 7px;
+    }
+    .foot button {
+      display: none;
+    }
   }
 }
 
@@ -622,7 +705,7 @@ details[open] > summary > .tri {
     left: 8px;
     right: 74px;
   }
-  .split :is(.site, #topics, #find-open, #tick) {
+  .split :is(.site, #topics, #find-open, #tick, #theme) {
     display: none;
   }
   .foot {
