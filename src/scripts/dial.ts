@@ -14,6 +14,8 @@ const DRAG = 1.25 // how far to drag, in items, to turn it by one
 const GRIP = 3.4 // how firmly a notch holds: 1 is a smooth wheel
 const COAST = 240 // how long a throw takes to run down, in milliseconds
 const ROLL = 4 // the least it rolls to bring on a new set
+const CIRCLE = Math.round((2 * Math.PI) / STEP) // once all the way round
+const RUSH = 34 // the fastest it goes round, in items a second
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
@@ -27,11 +29,19 @@ type Events = {
   closed(): boolean
 }
 
-/** One step of a spring that pulls `x` to 0. */
-function spring(x: number, v: number, ms: number, pull: number, drag: number) {
+/** One step of a spring that pulls `x` to 0, no faster than `most`. */
+function spring(
+  x: number,
+  v: number,
+  ms: number,
+  pull: number,
+  drag: number,
+  most = Infinity,
+) {
   for (let left = ms / 1000; left > 0; left -= 0.004) {
     const dt = Math.min(0.004, left)
     v += (-pull * x - drag * v) * dt
+    v = Math.max(-most, Math.min(most, v))
     x += v * dt
   }
   return [x, v]
@@ -57,11 +67,10 @@ export class Dial {
     way: number
     left: number // how far there is still to roll
     speed: number
-    from: number // where the old set was
     far: number
-    after: number // old items that lead the way to the new set
-    before: number // and new items in front of its middle
-    old: HTMLElement[]
+    pos: number // where the new set was put
+    edge: number // the new item that comes on first
+    strip: { copy: HTMLElement; d: number }[] // what goes by before that
   } | null = null
 
   #row = 1
@@ -116,61 +125,113 @@ export class Dial {
   }
 
   /**
-   * Put a new set on the drum, with item `at` in the middle. The old set rolls
-   * off one side as the new one rolls on behind it. `way` is 1 for up, -1 for
-   * down, 0 for no roll.
+   * Put a new set on the drum, with item `at` in the middle. The drum goes once
+   * all the way round, with `others` going by, and stops on the new set. `way`
+   * is 1 for up, -1 for down, 0 for no roll.
    */
-  set(items: HTMLElement[], at: number, way: number) {
-    const from = this.#pos + this.#rolled()
-    const old = this.#roll?.old ?? []
+  set(items: HTMLElement[], at: number, way: number, others = this.items) {
+    // what is showing now, drawn with copies, as a title can be in both sets
+    const strip =
+      way && !calm.matches && !this.on.closed()
+        ? this.#showing().map(({ item, d }) => ({ copy: this.#copy(item), d }))
+        : []
     const speed = this.#roll?.way === way ? this.#roll.speed : 0
-    this.#hand = this.#grab = null
-    this.#aim = -1
-    this.#speed = 0
-
-    let rolling = null
-    if (way && !calm.matches && !this.on.closed()) {
-      // the old set is drawn with copies, as the same title can be in both
-      const copies = this.#seen.map((item) => {
-        const copy = item.cloneNode(true) as HTMLElement
-        copy.dataset.slot = String(this.items.indexOf(item))
-        copy.ariaHidden = 'true'
-        copy.tabIndex = -1
-        copy.inert = true
-        this.el.append(copy)
-        return copy
-      })
-      // the sets follow each other closely, like one long strip
-      const after = copies.filter(
-        (copy) => (Number(copy.dataset.slot) - from) * way > 0.01,
-      ).length
-      const to = Math.max(0, at)
-      const before = Math.min(this.#reach, way > 0 ? to : items.length - 1 - to)
-      const far = Math.max(ROLL, after + before + 1)
-      rolling = {
-        way,
-        left: far,
-        speed: speed || -10,
-        from,
-        far,
-        after,
-        before,
-        old: copies,
-      }
-    }
-    for (const copy of old) copy.remove()
-    this.#roll = rolling
+    this.#lift()
     this.items = items
     this.at = this.#pos = Math.max(0, at)
+    if (strip.length) {
+      // the last one showing on the side the new set comes from
+      const last = Math.max(...strip.map(({ d }) => d * way))
+      const before = this.#before(way)
+      const far = last + Math.max(1, Math.round(CIRCLE - last))
+      const from = others.indexOf(items[this.at])
+      for (let d = last + 1; d < far - before - 0.5; d++) {
+        const n = from - Math.round(far - d) * way
+        const other =
+          others[((n % others.length) + others.length) % others.length]
+        const copy = this.#copy(other)
+        copy.removeAttribute('aria-current')
+        strip.push({ copy, d: d * way })
+      }
+      this.#roll = {
+        way,
+        left: far,
+        speed,
+        far,
+        pos: this.#pos,
+        edge: this.at - before * way,
+        strip,
+      }
+    }
     this.#draw()
     this.#run()
   }
 
   /** Roll the set on, as if it had just been fitted. */
   arrive() {
-    this.set(this.items, this.at, 1)
-    for (const copy of this.#roll?.old ?? []) copy.remove()
-    if (this.#roll) this.#roll.old = []
+    this.#lift()
+    if (calm.matches || this.on.closed()) return this.#draw()
+    this.#roll = {
+      way: 1,
+      left: ROLL,
+      speed: 0,
+      far: ROLL,
+      pos: this.#pos,
+      edge: this.at - this.#before(1),
+      strip: [],
+    }
+    this.#draw()
+    this.#run()
+  }
+
+  /** Stop everything, and take the copies off. */
+  #lift() {
+    for (const { copy } of this.#roll?.strip ?? []) copy.remove()
+    this.#roll = this.#hand = this.#grab = null
+    this.#aim = -1
+    this.#speed = 0
+    this.el.style.filter = ''
+  }
+
+  /** How many items come on ahead of the middle one. */
+  #before(way: number) {
+    return Math.min(
+      this.#reach,
+      way > 0 ? this.at : Math.max(0, this.items.length - 1 - this.at),
+    )
+  }
+
+  #copy(item: HTMLElement) {
+    const copy = item.cloneNode(true) as HTMLElement
+    copy.ariaHidden = 'true'
+    copy.tabIndex = -1
+    copy.inert = true
+    copy.dataset.copy = ''
+    copy.style.visibility = ''
+    this.el.append(copy)
+    return copy
+  }
+
+  /** Everything in sight, and how far from the middle it is. */
+  #showing() {
+    const top = this.#pos + this.#rolled()
+    const items = this.#seen.map((item) => ({
+      item,
+      d: this.items.indexOf(item) - top,
+    }))
+    const strip = (this.#roll?.strip ?? []).map(({ copy, d }) => ({
+      item: copy,
+      d: this.#gone(d),
+    }))
+    return [...items, ...strip].filter(
+      ({ d }) => Math.abs(d) < this.#reach + FADE,
+    )
+  }
+
+  /** Where something that started `d` from the middle has rolled to. */
+  #gone(d: number) {
+    const roll = this.#roll!
+    return d - roll.way * (roll.far - roll.left) - (this.#pos - roll.pos)
   }
 
   #rolled() {
@@ -199,36 +260,39 @@ export class Dial {
     let first = Math.max(0, Math.ceil(top - sight))
     let last = Math.min(this.items.length - 1, Math.floor(top + sight))
     if (roll) {
-      // each set keeps to its own side of the join between them
-      if (roll.way > 0) first = Math.max(first, this.at - roll.before)
-      else last = Math.min(last, this.at + roll.before)
-      const gone = roll.from + roll.way * (roll.far - roll.left)
-      for (const copy of roll.old)
-        this.#place(copy, Number(copy.dataset.slot) - gone)
+      // the new set starts where the strip ends
+      if (roll.way > 0) first = Math.max(first, roll.edge)
+      else last = Math.min(last, roll.edge)
+      for (const { copy, d } of roll.strip) {
+        const now = this.#gone(d)
+        // what is still in sight at the end melts away as the drum slows down
+        const stays = Math.abs(roll.far - d * roll.way) < sight
+        this.#place(copy, now, stays ? Math.min(1, roll.left / 5) : 1)
+      }
     }
     const seen = this.items.slice(first, Math.max(first, last + 1))
     for (const item of this.#seen)
       if (!seen.includes(item)) item.style.visibility = ''
     this.#seen = seen
-    seen.forEach((item, k) => {
-      if (!this.#fitted.has(item)) this.#fit(item)
-      this.#place(item, first + k - top)
-    })
+    seen.forEach((item, k) => this.#place(item, first + k - top))
   }
 
   /** Put something `d` items away from the middle of the drum. */
-  #place(item: HTMLElement, d: number) {
+  #place(item: HTMLElement, d: number, light = 1) {
     const far = Math.abs(d)
     const over = Math.max(0, far - this.#reach) / FADE
     item.style.visibility = over < 1 ? 'visible' : ''
     if (over >= 1) return
+    if (!this.#fitted.has(item)) this.#fit(item)
     const { y, z } = this.#curve(d)
     const top = this.#middle - this.#row / 2
     item.style.transform = calm.matches
       ? `translateY(${(top + d * this.#row).toFixed(2)}px)`
       : `translateY(${(top + y).toFixed(2)}px) perspective(${EYE}px) translateZ(${z.toFixed(2)}px) rotateX(${(-d * STEP).toFixed(4)}rad)`
     // everything that fits stays readable, and is gone before it is cut off
-    item.style.opacity = String((1 - far * 0.035) * (1 - over))
+    item.style.opacity = String(
+      (1 - far * 0.035) * (1 - over) * Math.max(0, light),
+    )
   }
 
   /** Shrink long text to fit on one line, down to 13px. */
@@ -265,12 +329,18 @@ export class Dial {
     if (this.#roll) {
       const r = this.#roll
       const before = Math.floor(r.left)
-      ;[r.left, r.speed] = spring(r.left, r.speed, ms, 75, 14.5)
+      ;[r.left, r.speed] = spring(r.left, r.speed, ms, 62, 14, RUSH)
       if (Math.floor(r.left) !== before && r.left > 0) this.on.tick()
       if (Math.abs(r.left) < 0.004 && Math.abs(r.speed) < 0.05) {
-        for (const copy of r.old) copy.remove()
+        for (const { copy } of r.strip) copy.remove()
         this.#roll = null
-      } else busy = true
+        this.el.style.filter = ''
+      } else {
+        // a little blur while it rushes past
+        const blur = Math.max(0, -r.speed / RUSH - 0.4)
+        this.el.style.filter = blur ? `blur(${blur.toFixed(2)}px)` : ''
+        busy = true
+      }
     }
 
     if (this.#hand) busy = this.#turn(this.#hand, ms, now) || busy

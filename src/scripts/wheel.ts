@@ -74,7 +74,7 @@ const topics = new Dial($<HTMLElement>('#topics'), names, 0, {
 function pick(i: number, way: number) {
   const items = inTopic(i)
   const here = items.findIndex((a) => hrefOf(a) === post())
-  titles.set(items, here, way)
+  titles.set(items, here, way, all)
   picked = true
   mark(i)
   relink(stage)
