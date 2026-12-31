@@ -6,6 +6,7 @@
  */
 
 import { Dial, rollOn } from './dial'
+import { pull } from './pull'
 import { Underline } from './underline'
 
 type Page = { title: string; label: string; html: string }
@@ -198,7 +199,7 @@ function render(page: Page, focus: boolean) {
   const [old, ...older] = stage.querySelectorAll<HTMLElement>('.page')
   for (const page of older) page.remove()
   stage.prepend(el)
-  split.classList.remove('reading')
+  unfold()
   document.title = page.title
   if (focus) el.focus({ preventScroll: true })
   if (calm.matches) old?.remove()
@@ -245,18 +246,33 @@ function roll(el: HTMLElement, old?: HTMLElement) {
   )
 }
 
-/** On narrow screens the wheel closes to one title once you start reading. */
+let opening = false // on the way to the top, to open the wheel there
+
+/** Open the wheel again, on narrow screens where reading has closed it. */
+function unfold() {
+  opening = false
+  split.classList.remove('reading')
+}
+
+/**
+ * On narrow screens the wheel closes to one title once you start reading. It stays
+ * that way, also back at the top, until a firm pull or a tap on the title opens it.
+ */
 function watch(el: HTMLElement) {
   el.addEventListener(
     'scroll',
     () => {
-      const reading = split.classList.contains('reading')
-      split.classList.toggle('reading', el.scrollTop > (reading ? 0 : 24))
+      if (opening && el.scrollTop <= 0) return unfold()
+      if (split.classList.contains('reading') || el.scrollTop <= 24) return
+      split.classList.add('reading')
       // the top bar has no room for the find box once the wheel is closed
-      if (!reading && finder.offsetWidth === 0) box.blur()
+      if (finder.offsetWidth === 0) box.blur()
     },
     { passive: true },
   )
+  for (const stop of ['touchstart', 'wheel'])
+    el.addEventListener(stop, () => (opening = false), { passive: true })
+  pull(el, closed, unfold)
 }
 
 let marked: Element[] = []
@@ -311,10 +327,10 @@ document.addEventListener('click', (e) => {
   if (a.hasAttribute('aria-current')) {
     // the open title: back to the top, which also opens a closed wheel
     e.preventDefault()
-    stage.firstElementChild!.scrollTo({
-      top: 0,
-      behavior: calm.matches ? 'auto' : 'smooth',
-    })
+    const page = stage.firstElementChild!
+    if (page.scrollTop <= 0) return unfold()
+    opening = true
+    page.scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' })
   } else if (go(hrefOf(a), { focus: stage.contains(a) })) e.preventDefault()
 })
 

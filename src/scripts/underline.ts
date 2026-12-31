@@ -7,7 +7,7 @@
 type Span = { left: number; right: number }
 
 const FOLLOW = 70 // how quickly the lines take the width of new words, in milliseconds
-const STILL = 250 // how long both wheels must be still before the lines join, in milliseconds
+const STILL = 500 // how long both wheels must be still before the lines join, in milliseconds
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
