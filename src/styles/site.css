@@ -222,11 +222,16 @@ button {
   font-weight: 700;
 }
 /* the speaker is crossed out while the wheel is muted */
+#find-open,
 #tick {
   min-width: 44px;
   margin-left: -11px;
   justify-content: center;
 }
+#tick {
+  margin-left: -18px;
+}
+.glass,
 #tick path {
   fill: none;
   stroke: currentColor;
@@ -251,10 +256,18 @@ button {
 #find input {
   width: 100%;
   height: 48px;
-  padding: 0 20px;
+  padding: 0 16px 0 50px;
   border-radius: 12px;
+  outline-offset: -2px;
   background: var(--paper);
   box-shadow: inset 0 0 0 1px var(--line);
+}
+#find .glass {
+  position: absolute;
+  left: 16px;
+  top: calc(50% - 11px);
+  color: var(--soft);
+  pointer-events: none;
 }
 #find input::placeholder {
   color: var(--soft);

@@ -324,21 +324,65 @@ const find = $<HTMLFormElement>('#find')
 const box = find.querySelector('input')!
 const finder = $<HTMLButtonElement>('#find-open')
 
+const finding = () => finder.getAttribute('aria-expanded') === 'true'
+let growing: Animation | undefined
+
+/** Grow the box out of the magnifying glass, or shrink it back into it. */
+function grow(out: boolean) {
+  growing?.cancel()
+  growing = undefined
+  if (calm.matches) return void (find.hidden = !out)
+  const box = find.getBoundingClientRect()
+  const glass = finder.getBoundingClientRect()
+  const side = list.getBoundingClientRect()
+  // on narrow screens the glass can already be gone, so just close
+  if (!out && !glass.width) return void (find.hidden = true)
+  const small = {
+    left: `${glass.left - side.left}px`,
+    right: `${side.right - glass.right}px`,
+    translate: `0 ${glass.top - box.top}px`,
+    opacity: 0,
+  }
+  const full = {
+    left: `${box.left - side.left}px`,
+    right: `${side.right - box.right}px`,
+    translate: '0 0',
+    opacity: 1,
+  }
+  const anim = find.animate(
+    out
+      ? [small, { opacity: 1, offset: 0.25 }, full]
+      : [full, { opacity: 1, offset: 0.7 }, small],
+    out
+      ? { duration: 320, easing: 'cubic-bezier(.2,1.1,.3,1)' }
+      : { duration: 180, easing: 'ease-in' },
+  )
+  growing = anim
+  anim.onfinish = () => {
+    if (!out) find.hidden = true
+  }
+}
+
 function openFind() {
   find.hidden = false
   finder.setAttribute('aria-expanded', 'true')
   box.value = ''
   delete find.dataset.miss
   box.focus()
+  grow(true)
 }
 function closeFind() {
-  find.hidden = true
+  if (!finding()) return
   finder.setAttribute('aria-expanded', 'false')
+  grow(false)
 }
 finder.setAttribute('aria-expanded', 'false')
 // keep focus where it is on press, or leaving the box would close it first
 finder.addEventListener('pointerdown', (e) => e.preventDefault())
-finder.addEventListener('click', () => (find.hidden ? openFind() : closeFind()))
+finder.addEventListener('click', () => {
+  if (!finding()) return openFind()
+  box.blur()
+})
 box.addEventListener('blur', closeFind)
 box.addEventListener('input', () => {
   const text = box.value.trim().toLowerCase()
