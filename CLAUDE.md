@@ -5,36 +5,32 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ```bash
-npm run dev       # Astro dev server
-npm run build     # production build to dist/
+npm run dev       # Astro dev server, drafts included
+npm run build     # production build to dist/ (DRAFTS=1 includes drafts)
 npm run preview   # serve the production build locally
-npm run check     # astro check (type-checks .astro files + content schema)
-npx prettier --write .   # formatting (prettier-plugin-astro + prettier-plugin-tailwindcss)
+npm run check     # astro check (types + content schema)
+npx prettier --no-semi --single-quote --plugin prettier-plugin-astro --write src
 ```
 
-There is no ESLint config and no test suite. `astro check` + `prettier` are the only checks; run both before considering a change done.
+There is no ESLint config and no test suite. `.prettierrc` is gitignored, so pass the flags above. Run check and prettier before considering a change done.
+
+## Design
+
+The site is about the posts, not the author: nothing about Arian outside `/about/`. Keep it near-monochrome, quiet and simple. The one memorable thing is the wheel. Headings are lowercase, body text is sentence case, and no em dashes.
 
 ## Architecture
 
-**Content collection.** Blog posts are `.mdx`/`.md` files in `src/content/blog/`, loaded via `glob()` and validated by the schema in `src/content.config.ts`: `title`, `description`, `pubDate` (coerced date), optional `updatedDate`, optional `heroImage` (an `image()` reference — pass an import-style string path, e.g. `'@assets/blog/foo.webp'`, not a URL), `heroImageAlt`, `category`, `tags`. Hero images live in `src/assets/blog/`.
+**Pages.** Every post is a real static page at `/blog/<file name>/`. `src/pages/index.astro` shows the newest post. `/about/`, `404` and `rss.xml` are the only other pages. `/blog/` and `/work/` redirect home. All of them use `src/layouts/Wheel.astro`, which prints the head tags, every title as a link, and the page content.
 
-**Manual post registries in `src/consts.ts`.** `SHIPPED` (project cards on the homepage and `/work`) and `FEATURED_POSTS` (legacy editorial slugs) are hardcoded — adding a new blog post file does **not** automatically surface it on the homepage. Update `SHIPPED` by hand when a project should appear. `/featured` 301s to `/work`.
+**Content.** `src/content/blog/*.mdx`, schema in `src/content.config.ts`: `title`, `description`, `pubDate`, `topic` (one of `TOPICS` in `src/consts.ts`), optional `updatedDate` and `draft`. Titles over `TITLE_LIMIT` (35) warn at build. Always list posts with `getPosts()` from `src/lib/posts.ts`, which hides drafts and sorts newest first.
 
-**Path aliases** (`tsconfig.json` + `astro.config.ts`, keep both in sync): `@components/*`, `@layouts/*`, `@assets/*`, `@styles/*`, `@scripts/*`, `@/*` → `src/*`.
+**The two wheels** are an enhancement on top of those links: categories on the left, titles on the right. `src/scripts/dial.ts` is one wheel you can turn. It draws its items on a curve every frame, takes scroll and mouse drags with a notch at every item (`PUSH`, `GRIP`, `COAST`), follows a finger one to one with no notches, running on after a flick, stopping at a touch and bouncing at the ends like the iPhone picker (`FLING`, `BOUNCE`), only shows items that fit whole (at most five, and the `--clear` padding in the CSS), and `set()` turns it a quarter of the way round and stops on a new set of items. `src/scripts/wheel.ts` makes the two and joins them: `pick()` puts a category on the title wheel as it passes and opens its newest post, posts open as their titles pass the middle, `settle()` updates the address once a wheel stops, and `go(href)` is the one way to open a page from a click, key, search or history event. `roll()` brings the body of a post in (the date, title and next link are just there) from the top down with the wheel's own spring, curve and direction (`rollOn()`), quicker and smaller the faster titles go by. `src/scripts/underline.ts` draws the line under the open category and title, which parts in two while a wheel turns and joins once both have been still for a moment (`STILL`). `arrange()` puts the first thing in the middle ("all", the newest post) and the rest below and above it in turn, so posts get older away from the middle both ways. The wheels are not endless. Every category always shows. `titles.items` is what is on the wheel in that order and `all` is every post, newest first. Pages are fetched, cached and swapped into `#stage`. The current address comes from `data-href` and `history.state`, not `location`. Without JavaScript the titles are a plain list, the categories are hidden and all links work, so keep it that way.
 
-**Style cascade.** Everything funnels through `src/styles/__root.css`, imported once from `BaseHead.astro`, in this order: `tailwindcss` → `@tailwindcss/typography` plugin → `@custom-variant dark` (class-based `.dark`) → `fonts.css` → `variables.css` (light tokens on `:root`) → `variables-dark.css` (`html.dark` plus a `prefers-color-scheme` fallback for no-JS) → `theme.css` (maps the raw `--bg-primary`/`--text-*`/etc. vars into Tailwind `@theme` tokens like `--color-surface-primary`) → `global.css`. Order matters: dark tokens must load after the light `:root` block to win the cascade.
+**Styles.** One file, `src/styles/site.css`, inlined into each page. Light and dark colours are `light-dark()` pairs on `:root` and follow the system setting. Layout sizes are custom properties on `.split`. There are three layouts: wide, short (tighter, still two sides), and under 1240px (wheel above the post, closing to one title while reading and staying closed until a firm pull from the top, `src/scripts/pull.ts`, or a tap on the title). The post is always in the middle of the whole window, which is why the side with the wheels gets slimmer on small laptops; only a phone on its side is too small for that. Every title that shows must stay at 4.5:1 contrast and fit on one line.
 
-**Dark mode** is class-based (`html.dark` / `html.light`) with a blocking boot script in `BaseHead.astro` that reads `localStorage['arii-theme']` or `prefers-color-scheme`. A header toggle writes the stored preference. Tailwind `dark:` variants use `@custom-variant dark (&:where(.dark, .dark *))`. Keep the dark `theme-color` meta tag and `variables-dark.css` in sync if palette colors change.
+**Font.** Schibsted Grotesk, self-hosted in `public/fonts` and preloaded in `Wheel.astro`.
 
-**Table of contents** (`BlogPost.astro`) is generated client-side from `article h2, article h3` after render, and only shown if the post has 2+ headings (otherwise the `#toc-sidebar` is hidden). It only appears at the `xl` breakpoint — there is no mobile/tablet ToC.
-
-**Reading time** (`ReadingTime.astro`) is a naive word count of the raw MDX body string at 200wpm — this includes frontmatter-adjacent import lines and JSX in the count, not just prose.
-
-**Pagination.** `BLOG_PAGE_SIZE = 8` (in `consts.ts`) drives `/blog/page/[page]`, `/blog/category/[category]/page/[page]`, and `/blog/tag/[tag]/page/[page]`. Category/tag values are derived from post frontmatter, not a separate taxonomy file.
-
-**Fonts** are self-hosted under `public/fonts` (no external font CDN) and preloaded explicitly in `BaseHead.astro`: DM Sans (UI, headings, body) and DM Mono (code). Bytesized remains on disk for the old wordmark but is not preloaded or used in the UI. If you add a font, add both the `@font-face` and a matching preload link.
-
-**Nav.** Recruiter-facing labels: Work (`/work`), Writing (`/blog`), About (`/about`), Contact (`/#contact`). Post URLs under `/blog/...` are unchanged.
+**Path aliases** are in `tsconfig.json` only; Astro reads them from there.
 
 ## Deploy
 

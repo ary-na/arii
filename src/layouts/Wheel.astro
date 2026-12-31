@@ -1,0 +1,207 @@
+---
+import '@styles/site.css'
+import { SITE_AUTHOR, SITE_DESCRIPTION, SITE_TITLE, TOPICS } from '@/consts'
+import { getPosts, postHref, type Post } from '@/lib/posts'
+
+interface Props {
+  title?: string
+  description?: string
+  /** The post on the page, if there is one. */
+  post?: Post
+  noindex?: boolean
+}
+const {
+  title,
+  description = SITE_DESCRIPTION,
+  post,
+  noindex = false,
+} = Astro.props
+
+const posts = await getPosts()
+const path = Astro.url.pathname
+const url = new URL(path, Astro.site)
+const fullTitle = title ? `${title} | ${SITE_TITLE}` : SITE_TITLE
+const isArticle = post !== undefined && path === postHref(post)
+const topics = TOPICS.filter((t) => posts.some((p) => p.data.topic === t))
+
+const schema = isArticle
+  ? {
+      '@context': 'https://schema.org',
+      '@type': 'BlogPosting',
+      headline: post.data.title,
+      description,
+      datePublished: post.data.pubDate.toISOString(),
+      dateModified: (post.data.updatedDate ?? post.data.pubDate).toISOString(),
+      url,
+      mainEntityOfPage: url,
+      author: {
+        '@type': 'Person',
+        name: SITE_AUTHOR,
+        url: new URL('/about/', Astro.site),
+      },
+    }
+  : {
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      name: SITE_TITLE,
+      url: Astro.site,
+      description: SITE_DESCRIPTION,
+    }
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    {
+      noindex ? (
+        <meta name="robots" content="noindex" />
+      ) : (
+        <link rel="canonical" href={url} />
+      )
+    }
+    <meta property="og:site_name" content={SITE_TITLE} />
+    <meta property="og:type" content={isArticle ? 'article' : 'website'} />
+    <meta property="og:title" content={title ?? SITE_TITLE} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={url} />
+    <meta name="twitter:card" content="summary" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link
+      rel="alternate"
+      type="application/rss+xml"
+      title={SITE_TITLE}
+      href="/rss.xml"
+    />
+    <link
+      rel="preload"
+      href="/fonts/SchibstedGrotesk-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <script is:inline>
+      document.documentElement.classList.add('js')
+    </script>
+    <script
+      is:inline
+      type="application/ld+json"
+      set:html={JSON.stringify(schema).replace(/</g, '\\u003c')}
+    />
+  </head>
+  <body>
+    <div class="split" data-href={path}>
+      <nav id="list" aria-label="posts">
+        <a class="site" href="/">{SITE_TITLE}</a>
+        <div class="drum"></div>
+        <svg class="underline" aria-hidden="true"><path></path></svg>
+        <div id="topics" role="group" aria-label="categories">
+          {
+            ['', ...topics].map((topic) => (
+              <button
+                type="button"
+                data-topic={topic}
+                aria-current={topic ? undefined : 'page'}
+              >
+                {topic || 'all'}
+              </button>
+            ))
+          }
+        </div>
+        <div id="wheel" role="group" aria-label="titles">
+          {
+            posts.map((p) => (
+              <a
+                href={postHref(p)}
+                draggable="false"
+                data-topic={p.data.topic}
+                data-year={p.data.pubDate.getUTCFullYear()}
+                aria-current={p.id === post?.id ? 'page' : undefined}
+              >
+                {p.data.title}
+              </a>
+            ))
+          }
+        </div>
+        <form id="find" hidden>
+          <svg
+            class="glass"
+            viewBox="0 0 24 24"
+            width="22"
+            height="22"
+            aria-hidden="true"
+            ><circle cx="10.5" cy="10.5" r="6"></circle><path d="m15 15 5 5"
+            ></path></svg
+          >
+          <input
+            aria-label="find a post by its title"
+            placeholder="type part of a title"
+            autocomplete="off"
+            spellcheck="false"
+            enterkeyhint="go"
+          />
+        </form>
+        <div class="foot">
+          <a
+            class="about"
+            href="/about/"
+            aria-current={path === '/about/' ? 'page' : undefined}
+          >
+            about
+          </a>
+          <button
+            type="button"
+            id="find-open"
+            aria-label="find a post"
+            title="find a post"
+            ><svg
+              class="glass"
+              viewBox="0 0 24 24"
+              width="22"
+              height="22"
+              aria-hidden="true"
+              ><circle cx="10.5" cy="10.5" r="6"></circle><path d="m15 15 5 5"
+              ></path></svg
+            ></button
+          >
+          <button
+            type="button"
+            id="tick"
+            aria-pressed="false"
+            aria-label="wheel sound"
+            title="wheel is muted, click for sound"
+          >
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+              <path class="speaker" d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"
+              ></path>
+              <path class="off" d="m16 9.5 5 5m0-5-5 5"></path>
+              <path
+                class="on"
+                d="M15.5 9a4.2 4.2 0 0 1 0 6M18.3 6.2a8.2 8.2 0 0 1 0 11.6"
+              ></path>
+            </svg>
+          </button>
+        </div>
+      </nav>
+      <main id="stage">
+        <div
+          class="page"
+          tabindex="0"
+          role="region"
+          aria-label={title ?? post?.data.title ?? 'post'}
+        >
+          <slot />
+        </div>
+      </main>
+    </div>
+    <div id="status" class="sr" role="status"></div>
+    <script>
+      import '@scripts/wheel'
+    </script>
+  </body>
+</html>

@@ -1,0 +1,27 @@
+---
+title: 'a robot writes my commits'
+description: 'How lazy-commit writes a commit message from my staged changes and asks before it commits.'
+pubDate: 2026-05-14
+topic: make
+---
+
+import Keys from '@components/Keys.astro'
+
+Writing commit messages is one of those small tasks that adds friction every single day.
+
+## how it works
+
+lazy-commit takes whatever you have staged, writes a message from the real changes, and asks you before it commits.
+
+## why it asks first
+
+Automating a commit sounds dangerous until there is always a prompt between the suggestion and the actual commit. That one step is the difference between a tool you trust and one you avoid.
+
+<Keys
+  rows={[
+    ['y', 'Commit it'],
+    ['r', 'Try another message'],
+    ['e', 'Edit it yourself'],
+    ['n', 'Cancel'],
+  ]}
+/>

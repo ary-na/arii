@@ -1,0 +1,25 @@
+---
+/** A folder and what goes in each folder inside it. */
+interface Props {
+  name: string
+  items: [name: string, holds: string][]
+}
+const { name, items } = Astro.props
+---
+
+<div class="tree">
+  <details open>
+    <summary><span class="tri"></span>{name}</summary>
+    {
+      items.map(([folder, holds]) => (
+        <details>
+          <summary>
+            <span class="tri" />
+            {folder}
+          </summary>
+          <p>{holds}</p>
+        </details>
+      ))
+    }
+  </details>
+</div>

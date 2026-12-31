@@ -1,0 +1,652 @@
+@font-face {
+  font-family: 'Schibsted Grotesk';
+  src: url('/fonts/SchibstedGrotesk-latin.woff2') format('woff2');
+  font-weight: 400 900;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#fff, #1e1e20);
+  --desk: light-dark(#e9e9ed, #141416);
+  --front: light-dark(#f7f7f9, #28282d);
+  --ink: light-dark(#1b1b1e, #e9e9e7);
+  --soft: light-dark(#55555c, #a8a8ae);
+  --line: light-dark(#dfdfe3, #343438);
+  --wash: light-dark(#f3f3f5, #29292c);
+  --mono: ui-monospace, Menlo, Consolas, monospace;
+}
+
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+body {
+  margin: 0;
+  background: var(--desk);
+  color: var(--ink);
+  font:
+    18px/1.65 'Schibsted Grotesk',
+    system-ui,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+h1,
+h2,
+p,
+ul,
+dl {
+  margin: 0;
+}
+h1,
+h2 {
+  text-wrap: balance;
+}
+a {
+  color: inherit;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+button {
+  cursor: pointer;
+}
+[hidden] {
+  display: none !important;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* ---- the two sides ---- */
+
+.split {
+  /* width of the side with the wheels, leaving as much free on the other side
+     so the post can be in the middle of the window */
+  --panel: clamp(350px, 50vw - 270px, 450px);
+  --row: 58px; /* height of one title on the wheel */
+  --top: 0px; /* space kept above the wheel */
+  --clear: 72px; /* room kept for the name above and the links below */
+  --topics: 120px; /* width of the wheel of categories */
+  --side: 40px; /* where titles start */
+  --gap: 20px; /* space either side of the find box */
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: var(--panel) minmax(0, 1fr);
+}
+#list {
+  position: relative;
+  container-type: size;
+  overflow: hidden;
+  background: var(--desk);
+  border-right: 1px solid var(--line);
+}
+#stage {
+  position: relative;
+  background: var(--paper);
+}
+.page {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  outline-offset: -3px;
+}
+
+/* ---- the wheel ---- */
+
+/* a soft light on the middle of the wheel. It eases in and out in small steps so
+   there is no line where it starts, and it reaches past the titles on purpose */
+.drum {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    105% min(260px, 42cqh) at 50% calc(50% + var(--top) / 2),
+    color-mix(in oklab, var(--desk) 0%, var(--front)) 0%,
+    color-mix(in oklab, var(--desk) 1%, var(--front)) 10%,
+    color-mix(in oklab, var(--desk) 6%, var(--front)) 20%,
+    color-mix(in oklab, var(--desk) 16%, var(--front)) 30%,
+    color-mix(in oklab, var(--desk) 32%, var(--front)) 40%,
+    color-mix(in oklab, var(--desk) 50%, var(--front)) 50%,
+    color-mix(in oklab, var(--desk) 68%, var(--front)) 60%,
+    color-mix(in oklab, var(--desk) 84%, var(--front)) 70%,
+    color-mix(in oklab, var(--desk) 94%, var(--front)) 80%,
+    color-mix(in oklab, var(--desk) 99%, var(--front)) 90%,
+    color-mix(in oklab, var(--desk) 100%, var(--front)) 100%
+  );
+}
+/* under the open category and title, drawn by underline.ts */
+.underline {
+  position: absolute;
+  left: 0;
+  top: calc(50% + var(--top) / 2 + 0.27 * var(--row));
+  width: 100%;
+  height: 2px;
+  overflow: visible;
+  pointer-events: none;
+}
+.underline path {
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+/* categories on the left, titles on the right, drawn by dial.ts */
+#topics,
+#wheel {
+  position: absolute;
+  inset: var(--top) 0 0;
+  padding-block: var(--clear); /* dial.ts only shows what fits between */
+  overflow: clip;
+  touch-action: pinch-zoom;
+}
+#topics {
+  right: auto;
+  width: var(--topics);
+}
+#wheel {
+  left: var(--topics);
+}
+#topics button,
+#wheel a {
+  position: absolute;
+  inset: 0 0 auto;
+  display: block;
+  height: var(--row);
+  line-height: var(--row);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  text-decoration: none;
+  letter-spacing: -0.01em;
+  color: var(--soft);
+  backface-visibility: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none; /* a slow drag is not a long press */
+  visibility: hidden; /* dial.ts shows the ones in sight */
+}
+#topics button {
+  padding: 0 0 0 var(--side);
+  font-size: 17px;
+}
+#wheel a {
+  padding: 0 var(--side) 0 15px;
+  font-size: 19px;
+}
+:is(#topics, #wheel) > :hover {
+  color: var(--ink);
+}
+:is(#topics, #wheel) > [aria-current] {
+  color: var(--ink);
+  font-weight: 700;
+}
+:is(#topics, #wheel) > :focus-visible {
+  outline-offset: -6px;
+  border-radius: 14px;
+}
+:is(#topics, #wheel).dragging > * {
+  cursor: grabbing;
+}
+
+/* ---- around the wheel ---- */
+
+.site,
+.foot,
+#find {
+  position: absolute;
+  z-index: 2;
+}
+.site,
+.foot > * {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+}
+.site {
+  left: var(--side);
+  top: 26px;
+  font-weight: 700;
+  font-size: 19px;
+}
+.foot {
+  left: var(--side);
+  bottom: 24px;
+  display: flex;
+  gap: 24px;
+  color: var(--soft);
+  font-size: 17px;
+}
+.foot > :hover,
+.foot [aria-current] {
+  color: var(--ink);
+}
+.foot [aria-current] {
+  font-weight: 700;
+}
+/* the speaker is crossed out while the wheel is muted */
+#find-open,
+#tick {
+  min-width: 44px;
+  margin-left: -11px;
+  justify-content: center;
+}
+#tick {
+  margin-left: -18px;
+}
+.glass,
+#tick path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#tick .speaker {
+  fill: currentColor;
+}
+#tick[aria-pressed='true'] {
+  color: var(--ink);
+}
+#tick[aria-pressed='true'] .off,
+#tick[aria-pressed='false'] .on {
+  display: none;
+}
+#find {
+  --tall: 48px;
+  inset-inline: var(--gap);
+  bottom: 74px;
+  height: var(--tall);
+  border-radius: 24px;
+  --box: light-dark(#fff, #3b3b41);
+  background: var(--box);
+  box-shadow: inset 0 0 0 1.5px var(--soft);
+}
+#find input {
+  width: 100%;
+  height: 100%;
+  padding: 0 20px 0 calc(var(--tall) - 2px);
+  outline: 0; /* the box itself is the focus ring */
+}
+#find .glass {
+  position: absolute;
+  left: calc((var(--tall) - 22px) / 2);
+  top: calc((var(--tall) - 22px) / 2);
+  color: var(--soft);
+  pointer-events: none;
+}
+/* while the box is open the magnifying glass is in there */
+#find-open[aria-expanded='true'] .glass {
+  opacity: 0;
+}
+#find input::placeholder {
+  color: var(--soft);
+}
+#find[data-miss] input {
+  text-decoration: line-through;
+}
+
+/* ---- a post ---- */
+
+.sheet {
+  /* in the middle of the window, not of the space beside the wheels. It gets
+     narrower to stay there, down to 540px, and then sits next to the wheels */
+  --width: clamp(540px, 100vw - 2 * var(--panel), 692px);
+  max-width: var(--width);
+  margin-inline: max(0px, 50vw - var(--panel) - var(--width) / 2) auto;
+  padding: 76px 40px 110px;
+}
+.sheet time {
+  color: var(--soft);
+  font-size: 16px;
+}
+.sheet h1 {
+  margin: 6px 0 28px;
+  font-size: clamp(32px, 3.5vw, 44px);
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+.sheet h2 {
+  margin: 42px 0 12px;
+  font-size: 22px;
+  line-height: 1.3;
+  font-weight: 700;
+  letter-spacing: -0.012em;
+}
+.sheet :is(p, ul, ol, dl, pre, blockquote, figure),
+.tree {
+  margin: 0 0 1.1em;
+}
+.sheet :is(ul, ol) {
+  padding-left: 1.15em;
+}
+.sheet img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+.sheet figcaption {
+  margin-top: 8px;
+  color: var(--soft);
+  font-size: 16px;
+}
+.sheet blockquote {
+  padding-left: 1.15em;
+  color: var(--soft);
+}
+.sheet :is(p, li) a {
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+}
+.sheet :is(p, li) a:hover {
+  text-decoration-thickness: 2px;
+}
+code,
+pre {
+  font-family: var(--mono);
+}
+code {
+  padding: 0.14em 0.36em;
+  border-radius: 4px;
+  background: var(--wash);
+  font-size: 0.86em;
+  overflow-wrap: anywhere;
+}
+pre {
+  padding: 16px 18px;
+  border-radius: 8px;
+  background: var(--wash);
+  font-size: 14px;
+  line-height: 1.75;
+  overflow-x: auto;
+}
+pre code {
+  padding: 0;
+  background: none;
+  font-size: inherit;
+  overflow-wrap: normal;
+}
+.keys div {
+  display: grid;
+  grid-template-columns: 146px minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  padding: 6px 0;
+}
+.keys dt {
+  display: flex;
+  gap: 5px;
+}
+.keys dd {
+  margin: 0;
+  line-height: 1.4;
+}
+kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 7px;
+  border: 1px solid light-dark(#cfcfd5, #55555b);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--paper);
+  font:
+    500 14px/1 system-ui,
+    -apple-system,
+    sans-serif;
+}
+.tree summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  cursor: pointer;
+  list-style: none;
+}
+.tree summary::-webkit-details-marker {
+  display: none;
+}
+.tri {
+  border: solid transparent;
+  border-width: 4px 0 4px 6px;
+  border-left-color: var(--soft);
+}
+details[open] > summary > .tri {
+  rotate: 90deg;
+}
+.tree details details {
+  margin-left: 18px;
+}
+.sheet .tree p {
+  margin: 0 0 4px 16px;
+  color: var(--soft);
+}
+.next {
+  display: block;
+  margin-top: 60px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  font-weight: 700;
+  text-decoration: none;
+}
+.next span {
+  display: block;
+  color: var(--soft);
+  font-size: 16px;
+  font-weight: 400;
+}
+.next:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* ---- smaller laptops: a slimmer side, so the post stays in the middle ---- */
+
+@media (max-width: 1439px) {
+  .split {
+    --side: 28px;
+    --topics: 98px;
+  }
+  #topics button {
+    font-size: 16px;
+  }
+  #wheel a {
+    padding: 0 26px 0 12px;
+  }
+}
+
+/* ---- short windows, such as a phone on its side: still two sides, tighter ---- */
+
+@media (max-width: 1239px), (max-height: 480px) {
+  .split {
+    --row: 46px;
+    --side: 26px;
+    --topics: 96px;
+    --clear: 42px;
+    --gap: 12px;
+    --panel: clamp(340px, 45vw, 450px);
+  }
+  #topics button {
+    font-size: 16px;
+  }
+  #wheel a {
+    padding: 0 25px 0 12px;
+    font-size: 17px;
+  }
+  .site {
+    top: 2px;
+    font-size: 17px;
+  }
+  .foot {
+    bottom: 2px;
+    gap: 18px;
+    font-size: 16px;
+  }
+  #find {
+    bottom: 50px;
+  }
+  .sheet {
+    padding: 36px 30px 80px;
+  }
+}
+
+/* ---- narrow: the wheel sits above the post, and closes to one title as you read ---- */
+
+@media (max-width: 1239px) and (min-height: 481px), (max-width: 540px) {
+  body {
+    font-size: 17px;
+  }
+  .split {
+    --row: 46px;
+    --top: 48px;
+    --side: max(22px, 50vw - 324px); /* lines up with the post */
+    --topics: calc(var(--side) + 72px);
+    --clear: 6px;
+    --gap: 10px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: min(338px, 48dvh) minmax(0, 1fr);
+    transition: grid-template-rows 0.25s ease;
+  }
+  #list {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .site {
+    top: 4px;
+  }
+  .foot {
+    inset: 4px var(--side) auto auto;
+  }
+  #wheel a {
+    padding-right: var(--side);
+  }
+  #find {
+    top: 50px; /* below the top bar, so the links stay in reach */
+    inset-inline: var(--side);
+    bottom: auto;
+    --tall: 44px;
+  }
+  .sheet {
+    --width: 692px;
+    margin-inline: auto;
+    padding: 28px 22px 80px;
+  }
+  .keys div {
+    grid-template-columns: 122px minmax(0, 1fr);
+  }
+
+  .split.reading {
+    --top: 0px;
+    grid-template-rows: 58px minmax(0, 1fr);
+  }
+  .reading :is(.drum, .underline) {
+    opacity: 0;
+  }
+  .reading #wheel {
+    left: calc(var(--side) - 8px);
+    right: calc(var(--side) + 52px);
+  }
+  .reading #wheel a {
+    padding-right: 8px;
+  }
+  .reading #wheel a:not([aria-current]) {
+    opacity: 0 !important;
+    pointer-events: none;
+  }
+  .reading :is(.site, #topics, #find-open, #tick) {
+    display: none;
+  }
+  .reading .foot {
+    top: 7px;
+  }
+  /* the about page has no title on the wheel, so the site name fills the bar */
+  .reading:not(:has(#wheel [aria-current])) .site {
+    display: inline-flex;
+    top: 7px;
+  }
+}
+
+/* the narrowest phones: tighter sides, so long titles fit on one line */
+@media (max-width: 370px) {
+  .split {
+    --side: 16px;
+    --topics: 82px;
+  }
+  #wheel a {
+    padding-left: 9px;
+  }
+}
+
+/* the shortest phones: tighter rows, so the outer titles still fit */
+@media (max-width: 540px) and (max-height: 620px) {
+  .split {
+    --row: 42px;
+  }
+}
+
+/* no room for an open wheel above the post, so it stays closed to one title */
+@media (max-width: 540px) and (max-height: 480px) {
+  .split {
+    --top: 0px;
+    grid-template-rows: 58px minmax(0, 1fr);
+  }
+  .drum,
+  .underline {
+    display: none;
+  }
+  #wheel {
+    left: 8px;
+    right: 74px;
+  }
+  .split :is(.site, #topics, #find-open, #tick) {
+    display: none;
+  }
+  .foot {
+    top: 7px;
+  }
+}
+
+/* ---- without javascript: a plain list of links ---- */
+
+html:not(.js) {
+  .drum,
+  .underline,
+  #topics,
+  .foot button {
+    display: none;
+  }
+  #wheel {
+    left: 0;
+    overflow-y: auto;
+    padding: 90px 0;
+  }
+  #wheel a {
+    position: static;
+    visibility: visible;
+    padding-left: var(--side);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .split {
+    transition: none;
+  }
+}

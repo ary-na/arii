@@ -1,0 +1,22 @@
+---
+/** Shortcuts drawn as keys: rows={[['⌘ space', 'Open anything']]} */
+interface Props {
+  rows: [keys: string, does: string][]
+}
+const { rows } = Astro.props
+---
+
+<dl class="keys">
+  {
+    rows.map(([keys, does]) => (
+      <div>
+        <dt>
+          {keys.split(' ').map((key) => (
+            <kbd>{key}</kbd>
+          ))}
+        </dt>
+        <dd>{does}</dd>
+      </div>
+    ))
+  }
+</dl>

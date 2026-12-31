@@ -1,16 +1,14 @@
+import mdx from '@astrojs/mdx'
 import sitemap from '@astrojs/sitemap'
 import { defineConfig } from 'astro/config'
 
 export default defineConfig({
   site: 'https://arii.dev',
-  integrations: [sitemap()],
-  vite: {
-    resolve: {
-      alias: {
-        '@layouts': new URL('./src/layouts', import.meta.url).pathname,
-        '@scripts/*': new URL('./src/scripts', import.meta.url).pathname,
-        '@/*': new URL('./src', import.meta.url).pathname,
-      },
-    },
-  },
+  trailingSlash: 'always',
+  integrations: [mdx(), sitemap()],
+  // one plain style for code blocks, set in site.css
+  markdown: { syntaxHighlight: false },
+  // addresses from the old portfolio that people may still have
+  redirects: { '/blog/': '/', '/work/': '/' },
+  build: { inlineStylesheets: 'always' },
 })

@@ -1,0 +1,19 @@
+---
+import PostArticle from '@components/PostArticle.astro'
+import Wheel from '@layouts/Wheel.astro'
+import { getPosts, type Post } from '@/lib/posts'
+
+export async function getStaticPaths() {
+  const posts = await getPosts()
+  return posts.map((post) => ({ params: { id: post.id }, props: { post } }))
+}
+
+interface Props {
+  post: Post
+}
+const { post } = Astro.props
+---
+
+<Wheel title={post.data.title} description={post.data.description} post={post}>
+  <PostArticle post={post} />
+</Wheel>
