@@ -10,7 +10,6 @@
   --paper: light-dark(#fff, #1e1e20);
   --desk: light-dark(#e9e9ed, #141416);
   --front: light-dark(#f7f7f9, #28282d);
-  --drop: light-dark(#ffffff, #38383f);
   --ink: light-dark(#1b1b1e, #e9e9e7);
   --soft: light-dark(#55555c, #a8a8ae);
   --line: light-dark(#dfdfe3, #343438);
@@ -82,7 +81,6 @@ button {
   --row: 58px; /* height of one title on the wheel */
   --top: 0px; /* space kept above the wheel */
   --clear: 72px; /* room kept for the name above and the links below */
-  --hold: 18px; /* how far the bubble reaches past the words, for wheel.ts */
   --topics: 120px; /* width of the wheel of categories */
   --side: 40px; /* where titles start */
   --gap: 20px; /* space either side of the find box */
@@ -130,21 +128,20 @@ button {
     color-mix(in oklab, var(--desk) 100%, var(--front)) 100%
   );
 }
-/* around the open category and title, drawn by bubble.ts */
-.bubble {
+/* under the open category and title, drawn by underline.ts */
+.underline {
   position: absolute;
   left: 0;
-  top: calc(50% + var(--top) / 2);
+  top: calc(50% + var(--top) / 2 + 0.27 * var(--row));
   width: 100%;
-  height: calc(0.78 * var(--row));
-  translate: 0 -50%;
+  height: 2px;
   overflow: visible;
   pointer-events: none;
-  filter: drop-shadow(0 4px 7px light-dark(#0000001c, #00000066));
 }
-.bubble path {
-  fill: var(--drop);
-  stroke: light-dark(#00000014, #ffffff1f);
+.underline path {
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linecap: round;
 }
 /* categories on the left, titles on the right, drawn by dial.ts */
 #topics,
@@ -464,7 +461,6 @@ details[open] > summary > .tri {
 @media (max-width: 1439px) {
   .split {
     --side: 28px;
-    --hold: 16px;
     --topics: 98px;
   }
   #topics button {
@@ -482,7 +478,6 @@ details[open] > summary > .tri {
     --row: 46px;
     --side: 26px;
     --topics: 96px;
-    --hold: 14px;
     --clear: 42px;
     --gap: 12px;
     --panel: clamp(340px, 45vw, 450px);
@@ -560,7 +555,7 @@ details[open] > summary > .tri {
     --top: 0px;
     grid-template-rows: 58px minmax(0, 1fr);
   }
-  .reading :is(.drum, .bubble) {
+  .reading :is(.drum, .underline) {
     opacity: 0;
   }
   .reading #wheel {
@@ -586,7 +581,6 @@ details[open] > summary > .tri {
 @media (max-width: 370px) {
   .split {
     --side: 16px;
-    --hold: 12px;
     --topics: 82px;
   }
   #wheel a {
@@ -608,7 +602,7 @@ details[open] > summary > .tri {
     grid-template-rows: 58px minmax(0, 1fr);
   }
   .drum,
-  .bubble {
+  .underline {
     display: none;
   }
   #wheel {
@@ -627,7 +621,7 @@ details[open] > summary > .tri {
 
 html:not(.js) {
   .drum,
-  .bubble,
+  .underline,
   #topics,
   .foot button {
     display: none;

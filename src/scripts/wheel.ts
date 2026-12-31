@@ -5,8 +5,8 @@
  * spinning. Without it the links still work.
  */
 
-import { Bubble } from './bubble'
 import { Dial, rollOn } from './dial'
+import { Underline } from './underline'
 
 type Page = { title: string; label: string; html: string }
 
@@ -77,7 +77,7 @@ const titles = new Dial(
       show(hrefOf(titles.items[i]))
       warm(i)
     },
-    start: () => water.wake(),
+    start: () => line.wake(),
     rest: settle,
     tick: () => tick(),
     closed,
@@ -94,7 +94,7 @@ const topics = new Dial(
     pass(i, way, aimed) {
       if (!aimed) pick(i, way)
     },
-    start: () => water.wake(),
+    start: () => line.wake(),
     rest: settle,
     tick: () => tick(),
     closed,
@@ -102,20 +102,9 @@ const topics = new Dial(
   names.length > 5 ? 2 : 3,
 )
 
-const water = new Bubble(
-  $<SVGSVGElement>('.bubble'),
-  () => {
-    const [a, b] = [topics.words, titles.words]
-    const outer = parseFloat(
-      getComputedStyle(water.el).getPropertyValue('--hold'),
-    )
-    // on small screens the words can be too close for a gap, so make a small one
-    const middle = (a.right + b.left) / 2
-    return [
-      { left: a.left - outer, right: Math.min(a.right + 12, middle - 2) },
-      { left: Math.max(b.left - 12, middle + 2), right: b.right + outer },
-    ]
-  },
+const line = new Underline(
+  $<SVGSVGElement>('.underline'),
+  () => [topics.words, titles.words],
   () => titles.turning || topics.turning,
 )
 
@@ -216,11 +205,15 @@ function render(page: Page, focus: boolean) {
   else roll(el, old)
 }
 
+/** What is simply there when a post opens, while the words in between roll in. */
+const STILL = 'time, h1, .next'
+
 /**
  * The page turns like the wheel did, and the same way: the old one rolls off, and
- * the parts of the new one roll on after each other, from the top down.
+ * the parts of the new body roll on after each other, from the top down.
  */
 let rolled = 0
+
 function roll(el: HTMLElement, old?: HTMLElement) {
   // the faster the titles go by, the quicker and smaller the roll
   const now = performance.now()
@@ -230,12 +223,16 @@ function roll(el: HTMLElement, old?: HTMLElement) {
   if (old) {
     old.inert = true
     old.ariaHidden = 'true'
+    for (const part of old.querySelectorAll<HTMLElement>(
+      `.sheet > :is(${STILL})`,
+    ))
+      part.style.visibility = 'hidden'
     old.animate(
       { opacity: 0, transform: `translateY(${-50 * heading}px)` },
       { duration: 170, easing: 'ease-in', fill: 'forwards' },
     ).onfinish = () => old.remove()
   }
-  const parts = [...el.querySelectorAll('.sheet > *')]
+  const parts = [...el.querySelectorAll(`.sheet > :not(${STILL})`)]
   const end = el.getBoundingClientRect().bottom
   const seen = parts.filter((part) => part.getBoundingClientRect().top < end)
   const { frames, duration } = rollOn(heading, size)
@@ -571,7 +568,7 @@ warm(titles.at)
 document.fonts.ready.then(() => {
   topics.measure()
   titles.measure()
-  new ResizeObserver(() => water.fit()).observe(titles.el)
+  new ResizeObserver(() => line.fit()).observe(titles.el)
   topics.arrive()
   titles.arrive()
 })
