@@ -1,11 +1,13 @@
 /**
  * The line under the open category and title. While a wheel turns it parts into
- * two, one under each, and when both have stopped the two ends run back together.
+ * two, one under each. Once both have been still for a moment, the ends move back
+ * together.
  */
 
 type Span = { left: number; right: number }
 
 const FOLLOW = 70 // how quickly the lines take the width of new words, in milliseconds
+const STILL = 250 // how long both wheels must be still before the lines join, in milliseconds
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
@@ -15,6 +17,7 @@ export class Underline {
   #at: number[] = [] // the ends: left and right of one line, then of the other
   #running = false
   #time = 0
+  #turned = 0 // when a wheel last moved
   #path: SVGPathElement
 
   constructor(
@@ -31,7 +34,7 @@ export class Underline {
     if (calm.matches || !this.#at.length) return this.fit()
     if (this.#running) return
     this.#running = true
-    this.#time = performance.now()
+    this.#time = this.#turned = performance.now()
     requestAnimationFrame(this.#frame)
   }
 
@@ -47,9 +50,10 @@ export class Underline {
   }
 
   #frame = (now: number) => {
-    const goal = this.turning() ? 1 : 0
+    if (this.turning()) this.#turned = now
+    const goal = now - this.#turned < STILL ? 1 : 0
     // it parts quickly, and takes its time to join
-    const [pull, drag] = goal ? [220, 30] : [90, 17]
+    const [pull, drag] = goal ? [220, 30] : [40, 12.5]
     const ms = Math.min(50, Math.max(0, now - this.#time))
     this.#time = now
     for (let left = ms; left > 0; left -= 4) {
