@@ -9,7 +9,9 @@
   color-scheme: light dark;
   --paper: light-dark(#fff, #1e1e20);
   --desk: light-dark(#f1f1f3, #151517);
-  --band: light-dark(#e2e2e6, #2b2b2f);
+  --front: light-dark(#fcfcfd, #27272b);
+  --edge: light-dark(#d8d8de, #0c0c0d);
+  --band: light-dark(#e2e2e6, #3b3b41);
   --ink: light-dark(#1b1b1e, #e9e9e7);
   --soft: light-dark(#55555c, #a8a8ae);
   --line: light-dark(#dfdfe3, #343438);
@@ -102,6 +104,37 @@ button {
 
 /* ---- the wheel ---- */
 
+/* the drum the titles sit on: lightest at the front, losing light as it curves
+   away (the stops follow the same 21 degrees a row), then lost in the panel */
+.drum {
+  position: absolute;
+  inset: var(--top) 0 0;
+  background: linear-gradient(
+    var(--desk) calc(50% - 2.8 * var(--row)),
+    color-mix(in oklab, var(--edge) 83%, var(--front))
+      calc(50% - 2.35 * var(--row)),
+    color-mix(in oklab, var(--edge) 58%, var(--front))
+      calc(50% - 2.24 * var(--row)),
+    color-mix(in oklab, var(--edge) 36%, var(--front))
+      calc(50% - 1.97 * var(--row)),
+    color-mix(in oklab, var(--edge) 18%, var(--front))
+      calc(50% - 1.52 * var(--row)),
+    color-mix(in oklab, var(--edge) 6%, var(--front))
+      calc(50% - 0.92 * var(--row)),
+    color-mix(in oklab, var(--edge) 0%, var(--front)) calc(50% - 0 * var(--row)),
+    color-mix(in oklab, var(--edge) 6%, var(--front))
+      calc(50% + 0.92 * var(--row)),
+    color-mix(in oklab, var(--edge) 18%, var(--front))
+      calc(50% + 1.52 * var(--row)),
+    color-mix(in oklab, var(--edge) 36%, var(--front))
+      calc(50% + 1.97 * var(--row)),
+    color-mix(in oklab, var(--edge) 58%, var(--front))
+      calc(50% + 2.24 * var(--row)),
+    color-mix(in oklab, var(--edge) 83%, var(--front))
+      calc(50% + 2.35 * var(--row)),
+    var(--desk) calc(50% + 2.8 * var(--row))
+  );
+}
 /* the band marks the open title */
 .band {
   position: absolute;
@@ -255,7 +288,7 @@ button {
   bottom: 74px;
   height: var(--tall);
   border-radius: 24px;
-  background: light-dark(#fff, #2f2f33);
+  background: light-dark(#fff, #3b3b41);
   box-shadow: inset 0 0 0 1.5px var(--soft);
 }
 #find input {
@@ -541,6 +574,7 @@ details[open] > summary > .tri {
 /* ---- without javascript: a plain list of links ---- */
 
 html:not(.js) {
+  .drum,
   .band,
   .years,
   .foot button {
