@@ -1,13 +1,27 @@
 ---
 import Wheel from '@layouts/Wheel.astro'
+
+// three small wheels that spin to 4 0 4, twice round so there is a full turn to make
+const digits = [...'01234567890123456789']
 ---
 
 <Wheel title="page not found" noindex>
   <article class="sheet">
-    <h1>there's no page here</h1>
+    <div class="lost" aria-hidden="true">
+      {
+        [4, 0, 4].map((home) => (
+          <div class="digit" data-home={home + 10}>
+            {digits.map((digit, i) => (
+              <span class:list={{ on: i === home + 10 }}>{digit}</span>
+            ))}
+          </div>
+        ))
+      }
+    </div>
+    <h1>this page isn't on the wheel</h1>
     <p>
       It may have been one of the old posts, which came down when the site
-      changed. Pick a title from the list, or <a href="/"
+      changed. Turn the wheel to another title, or <a href="/"
         >start with the newest post</a
       >.
     </p>

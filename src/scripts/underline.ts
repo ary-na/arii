@@ -9,6 +9,8 @@ type Span = { left: number; right: number }
 const FOLLOW = 70 // how quickly the lines take the width of new words, in milliseconds
 const STILL = 500 // how long both wheels must be still before the lines join, in milliseconds
 
+const LONG = 100 // how long a line is in site.css, before it is stretched
+
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
 export class Underline {
@@ -18,15 +20,15 @@ export class Underline {
   #running = false
   #time = 0
   #turned = 0 // when a wheel last moved
-  #path: SVGPathElement
+  #lines: HTMLElement[]
 
   constructor(
-    readonly el: SVGSVGElement,
+    readonly el: HTMLElement,
     /** Where the words above the two lines are. */
     readonly words: () => [Span, Span],
     readonly turning: () => boolean,
   ) {
-    this.#path = el.querySelector('path')!
+    this.#lines = [...el.children] as HTMLElement[]
   }
 
   /** A wheel started to turn. */
@@ -82,10 +84,11 @@ export class Underline {
     const middle = (b + c) / 2
     const half = ((c - b) / 2) * Math.max(0, this.#apart)
     // faint while words pass through it, so it never looks like a strikethrough
-    this.#path.style.opacity = `${1 - 0.7 * Math.min(1, Math.max(0, this.#apart))}`
-    this.#path.setAttribute(
-      'd',
-      `M${a} 1H${(middle - half).toFixed(2)}M${(middle + half).toFixed(2)} 1H${d}`,
-    )
+    this.el.style.opacity = `${1 - 0.7 * Math.min(1, Math.max(0, this.#apart))}`
+    // only moved and stretched, which the graphics chip does by itself
+    const put = (line: HTMLElement, from: number, to: number) =>
+      (line.style.transform = `translateX(${from.toFixed(2)}px) scaleX(${((to - from) / LONG).toFixed(5)})`)
+    put(this.#lines[0], a, half < 0.05 ? d : middle - half)
+    put(this.#lines[1], middle + half, d)
   }
 }
