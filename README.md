@@ -4,12 +4,12 @@ A small weblog about how I edit, make and organise things.
 
 Live: https://arii.dev/
 
-The posts are titles on a wheel, like the timer picker on an iphone. The title that stops in the middle opens beside it.
+The site is two wheels, like the timer on an iphone: categories on the left, titles on the right. The title that stops in the middle opens beside it.
 
 ## stack
 
 - [Astro](https://astro.build/) 7, built to static pages
-- MDX for posts, plain CSS and one small TypeScript file for the wheel
+- MDX for posts, plain CSS and a little TypeScript for the wheels
 - S3 and CloudFront for hosting
 
 ## writing a post
@@ -27,7 +27,7 @@ draft: true
 ```
 
 - Newest posts come first on the wheel, and the newest one is the home page.
-- `topic` is `edit`, `make` or `organise`. The words above the wheel show one at a time.
+- `topic` is `edit`, `make` or `organise`. These are on the left wheel.
 - Keep titles to 35 characters or fewer. The build warns about longer ones.
 - `draft: true` shows a post in `npm run dev` and leaves it out of the build. Remove the line when it's ready.
 - `Keys.astro` draws keyboard shortcuts and `Folders.astro` draws a folder. `mac-shortcuts.mdx` and `sort-downloads.mdx` show how to use them.

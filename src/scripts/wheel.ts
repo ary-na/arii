@@ -1,10 +1,11 @@
 /**
- * The wheel of titles. Every title is a normal link to a normal page; this
- * script curves the list, opens whichever title stops in the middle, and swaps
- * posts in place so the wheel keeps spinning. Without it the links still work.
+ * Two wheels: categories on the left, titles on the right. Every title is a
+ * normal link to a normal page; this script puts them on wheels, opens whichever
+ * title stops in the middle, and swaps posts in place so the wheels keep
+ * spinning. Without it the links still work.
  */
 
-export {}
+import { Dial } from './dial'
 
 type Page = { title: string; label: string; html: string }
 
@@ -12,80 +13,97 @@ const $ = <T extends Element>(selector: string) =>
   document.querySelector<T>(selector)!
 
 const split = $<HTMLElement>('.split')
-const list = $<HTMLElement>('#list')
-const wheel = $<HTMLElement>('#wheel')
 const stage = $<HTMLElement>('#stage')
 const status = $<HTMLElement>('#status')
 const about = $<HTMLAnchorElement>('.about')
+const calm = matchMedia('(prefers-reduced-motion: reduce)')
 const hrefOf = (a: Element) => a.getAttribute('href')!
 
-/** Every title, and the ones on the wheel now: all of them, or one topic. */
-const all = [...wheel.querySelectorAll<HTMLAnchorElement>('a')]
-let links = all
-let hrefs = all.map(hrefOf)
-let topic = ''
-const years = [...list.querySelectorAll<HTMLElement>('.years button')]
-const calm = matchMedia('(prefers-reduced-motion: reduce)')
+/** Every title. The wheel may only have one category of them on it. */
+const all = [...document.querySelectorAll<HTMLAnchorElement>('#wheel a')]
+const names = [
+  ...document.querySelectorAll<HTMLButtonElement>('#topics button'),
+]
+const inTopic = (i: number) => {
+  const topic = names[i]?.dataset.topic
+  return topic ? all.filter((a) => a.dataset.topic === topic) : all
+}
 
-const STEP = (21 * Math.PI) / 180 // the angle between two titles
-const EYE = 900 // how far away the eye is, in pixels
-const rowHeight = () => links[0]?.parentElement!.offsetHeight || 1
-const clamp = (i: number) => Math.max(0, Math.min(links.length - 1, i))
-const nearest = () => clamp(Math.round(wheel.scrollTop / rowHeight()))
-
-/** The page on the right, and the title the wheel rests on. They differ on /about/. */
+/** The page on the right. */
 let open = split.dataset.href!
-let at = clamp(links.findIndex((a) => a.hasAttribute('aria-current')))
 
-// ---- drawing ----
+/** The post that is open. The home page is the newest one. */
+const post = () => (open === '/' && all[0] ? hrefOf(all[0]) : open)
+const place = (href: string) =>
+  titles.items.findIndex((a) => hrefOf(a) === href)
 
-let bent: HTMLAnchorElement[] = [] // the few titles in sight
-let fitted = new WeakSet<Element>()
+// on narrow screens the wheels close to one title while reading
+const closed = () =>
+  split.classList.contains('reading') && finder.offsetWidth === 0
 
-/** Bend the flat, scrolling list around a cylinder. Only draws what is in sight. */
-function bend() {
-  const h = rowHeight()
-  const radius = h / STEP
-  const top = wheel.scrollTop / h
-  const first = Math.max(0, Math.ceil(top - 1.4 / STEP))
-  const near = links.slice(first, Math.floor(top + 1.4 / STEP) + 1)
-  for (const a of bent) if (!near.includes(a)) a.style.visibility = ''
-  bent = near
-  near.forEach((a, k) => {
-    if (!fitted.has(a)) fit(a)
-    const d = first + k - top
-    const angle = d * STEP
-    const z = (Math.cos(angle) - 1) * radius
-    const y = (Math.sin(angle) * radius * EYE) / (EYE - z) - d * h
-    a.style.visibility = 'visible'
-    a.style.transform = calm.matches
-      ? ''
-      : `translateY(${y.toFixed(2)}px) perspective(${EYE}px) translateZ(${z.toFixed(2)}px) rotateX(${(-angle).toFixed(4)}rad)`
-    // titles stay readable for two steps either side, then fade as they turn away
-    const far = Math.abs(d)
-    a.style.opacity = String(
-      far <= 2 ? 1 - far * 0.05 : Math.max(0.12, 0.9 - (far - 2) * 0.5),
-    )
-  })
+// ---- the two wheels ----
+
+const titles = new Dial(
+  $<HTMLElement>('#wheel'),
+  all,
+  all.findIndex((a) => hrefOf(a) === post()),
+  {
+    pass(i, way, aimed) {
+      if (!aimed) show(hrefOf(titles.items[i]), { down: way > 0 })
+    },
+    rest: settle,
+    tick: () => tick(),
+    closed,
+  },
+)
+
+let picked = false // a category was turned to, and its post is not open yet
+const topics = new Dial($<HTMLElement>('#topics'), names, 0, {
+  pass(i, way, aimed) {
+    if (!aimed) pick(i, way)
+  },
+  rest() {
+    if (picked) openPicked()
+    settle()
+  },
+  tick: () => tick(),
+  closed,
+})
+
+/** Roll the titles of a category onto the right wheel. */
+function pick(i: number, way: number) {
+  const items = inTopic(i)
+  const here = items.findIndex((a) => hrefOf(a) === post())
+  titles.set(items, here, way)
+  picked = true
+  mark(i)
+  relink(stage)
 }
 
-/** Shrink a long title to fit on one line, down to 14px. */
-function fit(a: HTMLAnchorElement) {
-  const range = document.createRange()
-  a.style.cssText += ';font-size:;font-weight:700;transform:none'
-  const style = getComputedStyle(a)
-  const room = a.clientWidth - parseFloat(style.paddingLeft) * 2
-  range.selectNodeContents(a)
-  const width = range.getBoundingClientRect().width
-  a.style.fontWeight = ''
-  if (width > room)
-    a.style.fontSize = `${Math.max(14, (parseFloat(style.fontSize) * room) / width)}px`
-  fitted.add(a)
+/** Open the newest post of the category, unless the open one is part of it. */
+function openPicked() {
+  picked = false
+  const first = titles.items[titles.at]
+  if (first && place(post()) < 0) show(hrefOf(first))
 }
 
-function refit() {
-  fitted = new WeakSet()
-  bend()
+/** Turn both wheels to a category that was clicked or needed. */
+function choose(i: number) {
+  if (i === topics.goal) return
+  pick(i, Math.sign(i - topics.goal))
+  topics.spin(i)
+}
+
+/** Both wheels have stopped: catch up on what was skipped on the way. */
+function settle() {
+  const here = titles.items[titles.at]
+  if (!picked && here && place(open) >= 0 && hrefOf(here) !== open)
+    show(hrefOf(here))
+  if (history.state?.href !== open)
+    history.replaceState({ href: open }, '', open)
+  const name = here?.textContent?.trim() ?? ''
+  if (status.textContent !== name) status.textContent = name
+  warm(titles.at)
 }
 
 // ---- pages ----
@@ -119,7 +137,8 @@ function load(href: string) {
 /** Fetch the titles close to this one, so they are ready when they reach the middle. */
 const warm = (i: number) => {
   for (const k of [i + 1, i - 1, i + 2, i - 2]) {
-    if (hrefs[k]) Promise.resolve(load(hrefs[k])).catch(() => {})
+    const a = titles.items[k]
+    if (a) Promise.resolve(load(hrefOf(a))).catch(() => {})
   }
 }
 
@@ -127,7 +146,7 @@ const warm = (i: number) => {
 function relink(el: Element) {
   const a = el.querySelector<HTMLAnchorElement>('.next')
   if (!a) return
-  const next = links[hrefs.indexOf(post()) + 1]
+  const next = titles.items[place(post()) + 1]
   a.hidden = !next
   if (!next) return
   a.setAttribute('href', hrefOf(next))
@@ -172,28 +191,17 @@ function watch(el: HTMLElement) {
   )
 }
 
-/** The post that is open. The home page is the newest one. */
-const post = () => (open === '/' ? hrefOf(all[0]) : open)
+let marked: Element[] = []
 
-function mark() {
-  all.forEach((a) =>
-    hrefOf(a) === post()
-      ? a.setAttribute('aria-current', 'page')
-      : a.removeAttribute('aria-current'),
-  )
-  open === '/about/'
-    ? about.setAttribute('aria-current', 'page')
-    : about.removeAttribute('aria-current')
-  const year = links[at]?.parentElement!.dataset.year
-  for (const b of years) {
-    if (b.dataset.year !== year) b.removeAttribute('aria-current')
-    else if (!b.hasAttribute('aria-current')) {
-      b.setAttribute('aria-current', 'true')
-      // keep it in sight when there are more years than fit
-      const row = b.parentElement!
-      row.scrollLeft = b.offsetLeft - (row.clientWidth - b.offsetWidth) / 2
-    }
-  }
+/** Show which title, category and page are open. */
+function mark(topic = topics.goal) {
+  for (const el of marked) el.removeAttribute('aria-current')
+  marked = [
+    all.find((a) => hrefOf(a) === post()),
+    names[topic],
+    open === '/about/' ? about : undefined,
+  ].filter((el) => el !== undefined)
+  for (const el of marked) el.setAttribute('aria-current', 'page')
 }
 
 /** Put a page on the right. Quick spins skip pages that have not arrived yet. */
@@ -210,67 +218,29 @@ async function show(href: string, { down = true, focus = false } = {}) {
   }
 }
 
-// ---- moving ----
+// ---- getting around ----
 
-let aim = -1 // the title a click or key is spinning towards
-let hold = false // true while the wheel is being resized
-let resting = 0
-
-function pass(i: number) {
-  if (i === at) return
-  const down = i > at
-  at = i
-  tick()
-  if (aim < 0) show(hrefs[i], { down })
-  else mark()
-}
-
-function settle() {
-  aim = -1
-  if (hrefs.includes(open) && hrefs[at] !== open) show(hrefs[at])
-  if (history.state?.href !== open)
-    history.replaceState({ href: open }, '', open)
-  status.textContent = links[at]?.textContent?.trim() ?? ''
-  warm(at)
-}
-
-wheel.addEventListener(
-  'scroll',
-  () => {
-    bend()
-    if (hold) return
-    pass(nearest())
-    clearTimeout(resting)
-    if (!turning) resting = window.setTimeout(settle, 140)
-  },
-  { passive: true },
-)
-
-function spin(i: number) {
-  stop()
-  const top = i * rowHeight()
-  if (Math.abs(wheel.scrollTop - top) < 1) return settle()
-  aim = i
-  wheel.scrollTo({ top, behavior: calm.matches ? 'auto' : 'smooth' })
-}
-
-/** Open an address and bring the wheel round to it. */
+/** Open an address and bring the wheels round to it. */
 function go(href: string, { push = true, focus = false } = {}) {
-  // the home page, and anything outside the chosen topic, need the whole wheel
-  if (topic && href !== '/about/' && !hrefs.includes(href)) sort('')
-  const i = href === '/' ? 0 : hrefs.indexOf(href)
-  if (i < 0 && href !== '/about/') return false
+  const wanted = href === '/' && all[0] ? hrefOf(all[0]) : href
+  const known = all.some((a) => hrefOf(a) === wanted)
+  if (!known && href !== '/about/') return false
   if (push && href !== open) history.pushState({ href }, '', href)
-  show(href, { down: i >= at, focus })
-  if (i >= 0) spin(i)
+  const down = place(wanted) >= titles.at
+  show(href, { down, focus })
+  if (!known) return true
+  // the home page, and anything outside the category, need every title
+  if (href === '/' || place(wanted) < 0) choose(0)
+  picked = false
+  if (place(wanted) !== titles.goal) titles.spin(place(wanted))
+  else settle()
   return true
 }
 
 document.addEventListener('click', (e) => {
   const a = (e.target as Element).closest<HTMLAnchorElement>('a[href^="/"]')
   if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
-  if (dragged) return e.preventDefault()
-  const href = a.getAttribute('href')!
+  if (titles.dragged) return e.preventDefault()
   if (a.hasAttribute('aria-current')) {
     // the open title: back to the top, which also opens a closed wheel
     e.preventDefault()
@@ -278,8 +248,16 @@ document.addEventListener('click', (e) => {
       top: 0,
       behavior: calm.matches ? 'auto' : 'smooth',
     })
-  } else if (go(href, { focus: stage.contains(a) })) e.preventDefault()
+  } else if (go(hrefOf(a), { focus: stage.contains(a) })) e.preventDefault()
 })
+
+names.forEach((name, i) =>
+  name.addEventListener('click', () => {
+    if (topics.dragged || i === topics.goal) return
+    choose(i)
+    openPicked()
+  }),
+)
 
 addEventListener('popstate', (e) =>
   go(e.state?.href ?? location.pathname, { push: false }),
@@ -288,191 +266,27 @@ addEventListener('popstate', (e) =>
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return
   const target = e.target as Element
+  if (stage.contains(target) || target === box) return
+  const onTopics = topics.el.contains(target)
   const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]
-  if (step && !stage.contains(target) && links.length) {
+  if (step && all.length) {
     e.preventDefault()
-    const i = clamp((aim < 0 ? at : aim) + step)
-    if (wheel.contains(document.activeElement))
-      links[i].focus({ preventScroll: true })
-    go(hrefs[i], { push: false })
-  } else if (/^[\p{L}\p{N}]$/u.test(e.key) && wheel.contains(target)) {
-    // typing while on the wheel starts a search with that letter
+    const dial = onTopics ? topics : titles
+    const i = dial.clamp(dial.goal + step)
+    if (dial.el.contains(target)) dial.items[i].focus({ preventScroll: true })
+    if (onTopics) choose(i)
+    else go(hrefOf(dial.items[i]), { push: false })
+  } else if (e.key === 'ArrowLeft' && titles.el.contains(target)) {
+    names[topics.at]?.focus({ preventScroll: true })
+  } else if (e.key === 'ArrowRight' && onTopics) {
+    titles.items[titles.at]?.focus({ preventScroll: true })
+  } else if (/^[\p{L}\p{N}]$/u.test(e.key) && titles.el.contains(target)) {
+    // typing while on the titles starts a search with that letter
     openFind()
   }
 })
 
-// ---- turning by hand ----
-//
-// Every title sits in a notch. The wheel grips there, gives a little when you
-// push it, then clicks over to the next one. Positions are counted in titles.
-
-const PUSH = 150 // how far to scroll, in pixels, to turn the wheel one title
-const DRAG = 1.25 // how far to drag, in titles, to turn it one title
-const GRIP = 3.4 // how firmly a notch holds: 1 is a smooth wheel
-const COAST = 240 // how long a throw takes to run down, in milliseconds
-
-type Turn = {
-  hand: number // where the hand has pushed the wheel to
-  seen: number // where the wheel is drawn, always a little behind
-  speed: number // titles per millisecond, after a throw
-  pushed: number // when the hand last pushed
-  time: number
-}
-let turning: Turn | null = null
-let grab: { y: number; hand: number; speed: number; time: number } | null = null
-let dragged = false
-
-/** Hold back anything close to a title, and hurry through the gap between two. */
-function notch(hand: number) {
-  const i = Math.round(hand)
-  const off = hand - i
-  return i + (Math.sign(off) * (2 * Math.abs(off)) ** GRIP) / 2
-}
-
-function start() {
-  clearTimeout(resting)
-  aim = -1
-  if (turning) return turning
-  const seen = wheel.scrollTop / rowHeight()
-  wheel.scrollTo({ top: wheel.scrollTop, behavior: 'instant' })
-  const now = performance.now()
-  turning = { hand: seen, seen, speed: 0, pushed: now, time: now }
-  requestAnimationFrame(turn)
-  return turning
-}
-
-/** Let something else move the wheel. */
-function stop() {
-  turning = null
-  grab = null
-  wheel.classList.remove('dragging')
-}
-
-function turn(now: number) {
-  const t = turning
-  if (!t) return
-  const passed = Math.min(50, Math.max(0, now - t.time))
-  t.time = now
-  const ease = (ms: number) => 1 - Math.exp(-passed / ms)
-  if (!grab) {
-    t.hand = clamp(t.hand + t.speed * passed)
-    t.speed *= 1 - ease(COAST)
-    if (Math.abs(t.speed) < 0.003) {
-      // fall back into the nearest notch, slowly while it is still being pushed
-      t.speed = 0
-      t.hand +=
-        (Math.round(t.hand) - t.hand) * ease(now - t.pushed < 90 ? 3000 : 80)
-    }
-  }
-  const goal = calm.matches ? Math.round(t.hand) : notch(t.hand)
-  t.seen += (goal - t.seen) * (calm.matches ? 1 : ease(45))
-  const home = Math.round(t.hand)
-  const done =
-    !grab &&
-    !t.speed &&
-    now - t.pushed > 90 &&
-    Math.abs(t.seen - home) < 0.004 &&
-    Math.abs(t.hand - home) < 0.05
-  wheel.scrollTop = (done ? home : t.seen) * rowHeight()
-  if (!done) return void requestAnimationFrame(turn)
-  turning = null
-  pass(home)
-  settle()
-}
-
-wheel.addEventListener(
-  'wheel',
-  (e) => {
-    // leave zooming and sideways swipes alone
-    if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return
-    e.preventDefault()
-    if (getComputedStyle(wheel).overflowY === 'hidden') return
-    const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1
-    const t = start()
-    t.speed = 0
-    t.hand = clamp(t.hand + (e.deltaY * unit) / PUSH)
-    t.pushed = performance.now()
-  },
-  { passive: false },
-)
-
-wheel.addEventListener('pointerdown', (e) => {
-  dragged = false
-  if (!e.isPrimary || e.button !== 0) return
-  if (getComputedStyle(wheel).overflowY === 'hidden') return
-  // a press on a moving wheel stops it, and is not a click on a title
-  if (turning?.speed) dragged = true
-  if (turning) turning.speed = 0
-  const hand = turning?.hand ?? wheel.scrollTop / rowHeight()
-  grab = { y: e.clientY, hand, speed: 0, time: e.timeStamp }
-})
-addEventListener('pointermove', (e) => {
-  if (!grab || !e.isPrimary) return
-  if (!dragged) {
-    if (Math.abs(grab.y - e.clientY) < 5) return
-    dragged = true
-  }
-  if (e.pointerType === 'mouse') wheel.classList.add('dragging')
-  const t = start()
-  const hand = clamp(grab.hand + (grab.y - e.clientY) / rowHeight() / DRAG)
-  const passed = Math.max(1, e.timeStamp - grab.time)
-  grab.speed = grab.speed * 0.6 + ((hand - t.hand) / passed) * 0.4
-  grab.time = e.timeStamp
-  t.hand = hand
-})
-for (const type of ['pointerup', 'pointercancel'] as const)
-  addEventListener(type, (e) => {
-    if (!grab || !e.isPrimary) return
-    if (turning && dragged && e.timeStamp - grab.time < 60)
-      turning.speed = grab.speed
-    grab = null
-    wheel.classList.remove('dragging')
-    // the click that follows a drag comes before this runs
-    setTimeout(() => (dragged = false))
-  })
-
-// ---- topics, years and find ----
-
-const topics = [...list.querySelectorAll<HTMLElement>('.topics button')]
-
-/** Keep one topic on the wheel, or every post for ''. */
-function sort(to: string) {
-  stop()
-  topic = to
-  links = all.filter((a) => !to || a.parentElement!.dataset.topic === to)
-  hrefs = links.map(hrefOf)
-  for (const a of all) a.parentElement!.hidden = !links.includes(a)
-  for (const b of topics)
-    b.setAttribute('aria-pressed', String(b.dataset.topic === to))
-
-  const i = hrefs.indexOf(post())
-  at = Math.max(0, i)
-  if (to && i < 0) {
-    // the open post is about something else, so open the newest of these
-    history.pushState({ href: hrefs[0] }, '', hrefs[0])
-    show(hrefs[0])
-  } else {
-    mark()
-    relink(stage)
-  }
-  wheel.scrollTo({ top: at * rowHeight(), behavior: 'instant' })
-  bend()
-  if (!calm.matches)
-    wheel.firstElementChild!.animate([{ opacity: 0 }, { opacity: 1 }], 260)
-}
-
-for (const b of topics)
-  b.addEventListener('click', () =>
-    sort(b.dataset.topic === topic ? '' : b.dataset.topic!),
-  )
-
-years.forEach((b) =>
-  b.addEventListener('click', () => {
-    const inYear = (a: Element) =>
-      a.parentElement!.dataset.year === b.dataset.year
-    go(hrefOf(links.find(inYear) ?? all.find(inYear)!))
-  }),
-)
+// ---- find ----
 
 const find = $<HTMLFormElement>('#find')
 const box = find.querySelector('input')!
@@ -610,16 +424,18 @@ box.addEventListener('blur', closeFind)
 box.addEventListener('input', () => {
   const text = box.value.trim().toLowerCase()
   if (!text) return void delete find.dataset.miss
-  const titles = all.map((a) => ` ${a.textContent!.trim().toLowerCase()}`)
-  // the start of a word first, then anywhere
-  let i = titles.findIndex((t) => t.includes(` ${text}`))
-  if (i < 0) i = titles.findIndex((t) => t.includes(text))
-  if (i < 0) {
+  const nameOf = (a: Element) => ` ${a.textContent!.trim().toLowerCase()}`
+  // the start of a word first, then anywhere, then a year
+  const found =
+    all.find((a) => nameOf(a).includes(` ${text}`)) ??
+    all.find((a) => nameOf(a).includes(text)) ??
+    all.find((a) => a.dataset.year === text)
+  if (found) {
+    delete find.dataset.miss
+    go(hrefOf(found), { push: false })
+  } else {
     find.dataset.miss = ''
     status.textContent = 'no title matches'
-  } else {
-    delete find.dataset.miss
-    go(hrefOf(all[i]), { push: false })
   }
 })
 box.addEventListener('keydown', (e) => {
@@ -639,8 +455,11 @@ try {
   sound = localStorage.getItem('arii-tick') === 'on'
 } catch {}
 
+let ticked = 0
 function tick() {
-  if (!sound) return
+  // a fast wheel would only buzz
+  if (!sound || performance.now() - ticked < 28) return
+  ticked = performance.now()
   audio ??= new AudioContext()
   if (audio.state === 'suspended') audio.resume().catch(() => {})
   const now = audio.currentTime
@@ -676,14 +495,11 @@ ticker.addEventListener('click', () => {
 pages.set(open, read(document))
 watch(stage.querySelector<HTMLElement>('.page')!)
 history.replaceState({ href: open }, '')
-new ResizeObserver(() => {
-  hold = true
-  stop()
-  fitted = new WeakSet()
-  wheel.scrollTop = at * rowHeight()
-  bend()
-  requestAnimationFrame(() => requestAnimationFrame(() => (hold = false)))
-}).observe(wheel)
-document.fonts?.ready.then(refit)
 mark()
-warm(at)
+warm(titles.at)
+document.fonts.ready.then(() => {
+  topics.measure()
+  titles.measure()
+  topics.arrive()
+  titles.arrive()
+})
