@@ -4,7 +4,7 @@ A small weblog about how I edit, make and organise things.
 
 Live: https://arii.dev/
 
-The posts are titles on a wheel, like the timer picker on an iphone. The title that lands on the band opens beside it.
+The posts are titles on a wheel, like the timer picker on an iphone. The title that stops in the middle opens beside it.
 
 ## stack
 
@@ -21,11 +21,13 @@ Add a file to `src/content/blog/`. Its name becomes the address, so `husk.mdx` i
 title: "removing every last bit of an app"
 description: "One sentence for search results and shared links."
 pubDate: 2026-08-25
+topic: make
 draft: true
 ---
 ```
 
 - Newest posts come first on the wheel, and the newest one is the home page.
+- `topic` is `edit`, `make` or `organise`. The words above the wheel show one at a time.
 - Keep titles to 35 characters or fewer. The build warns about longer ones.
 - `draft: true` shows a post in `npm run dev` and leaves it out of the build. Remove the line when it's ready.
 - `Keys.astro` draws keyboard shortcuts and `Folders.astro` draws a folder. `mac-shortcuts.mdx` and `sort-downloads.mdx` show how to use them.

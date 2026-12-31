@@ -1,6 +1,6 @@
 ---
 import '@styles/site.css'
-import { SITE_AUTHOR, SITE_DESCRIPTION, SITE_TITLE } from '@/consts'
+import { SITE_AUTHOR, SITE_DESCRIPTION, SITE_TITLE, TOPICS } from '@/consts'
 import { getPosts, postHref, type Post } from '@/lib/posts'
 
 interface Props {
@@ -23,6 +23,7 @@ const url = new URL(path, Astro.site)
 const fullTitle = title ? `${title} | ${SITE_TITLE}` : SITE_TITLE
 const isArticle = post !== undefined && path === postHref(post)
 const years = [...new Set(posts.map((p) => p.data.pubDate.getUTCFullYear()))]
+const topics = TOPICS.filter((t) => posts.some((p) => p.data.topic === t))
 
 const schema = isArticle
   ? {
@@ -99,6 +100,17 @@ const schema = isArticle
       <nav id="list" aria-label="posts">
         <a class="site" href="/">{SITE_TITLE}</a>
         {
+          topics.length > 1 && (
+            <div class="topics" role="group" aria-label="show one topic">
+              {topics.map((topic) => (
+                <button type="button" data-topic={topic} aria-pressed="false">
+                  {topic}
+                </button>
+              ))}
+            </div>
+          )
+        }
+        {
           years.length > 1 && (
             <div class="years" role="group" aria-label="jump to a year">
               {years.map((year) => (
@@ -110,12 +122,14 @@ const schema = isArticle
           )
         }
         <div class="drum"></div>
-        <div class="band"></div>
         <div id="wheel" tabindex="-1">
           <ul>
             {
               posts.map((p) => (
-                <li data-year={p.data.pubDate.getUTCFullYear()}>
+                <li
+                  data-year={p.data.pubDate.getUTCFullYear()}
+                  data-topic={p.data.topic}
+                >
                   <a
                     href={postHref(p)}
                     draggable="false"

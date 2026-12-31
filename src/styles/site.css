@@ -10,7 +10,6 @@
   --paper: light-dark(#fff, #1e1e20);
   --desk: light-dark(#e9e9ed, #141416);
   --front: light-dark(#f7f7f9, #28282d);
-  --band: light-dark(#dedee3, #3b3b41);
   --ink: light-dark(#1b1b1e, #e9e9e7);
   --soft: light-dark(#55555c, #a8a8ae);
   --line: light-dark(#dfdfe3, #343438);
@@ -79,7 +78,7 @@ button {
   --row: 58px; /* height of one title on the wheel */
   --top: 0px; /* space kept above the wheel */
   --side: 40px; /* where titles start */
-  --gap: 20px; /* space either side of the band */
+  --gap: 20px; /* space either side of the find box */
   height: 100dvh;
   display: grid;
   grid-template-columns: minmax(400px, 36vw) minmax(0, 1fr);
@@ -124,19 +123,6 @@ button {
     color-mix(in oklab, var(--desk) 100%, var(--front)) 100%
   );
 }
-/* the band marks the open title */
-.band {
-  position: absolute;
-  inset-inline: var(--gap);
-  top: calc((100cqh + var(--top) - var(--row)) / 2);
-  height: var(--row);
-  border-radius: 12px;
-  background: var(--band);
-  transition: opacity 0.15s;
-}
-.split:not(:has(#wheel [aria-current])) .band {
-  opacity: 0;
-}
 #wheel {
   position: absolute;
   inset: var(--top) 0 0;
@@ -144,7 +130,6 @@ button {
   touch-action: pan-x pinch-zoom; /* wheel.ts turns it, so it can grip */
   scrollbar-width: none;
   overscroll-behavior: contain;
-  perspective: 900px;
   outline-offset: -4px;
 }
 #wheel::-webkit-scrollbar {
@@ -153,13 +138,11 @@ button {
 #wheel ul {
   list-style: none;
   padding: calc((100cqh - var(--top) - var(--row)) / 2) 0;
-  transform-style: preserve-3d;
   /* the curved titles take the clicks, not the flat rows they came from */
   pointer-events: none;
 }
 #wheel li {
   height: var(--row);
-  transform-style: preserve-3d;
 }
 #wheel a {
   display: block;
@@ -176,6 +159,9 @@ button {
   backface-visibility: hidden;
   pointer-events: auto;
   user-select: none;
+}
+.js #wheel a {
+  visibility: hidden; /* wheel.ts shows the ones in sight */
 }
 #wheel a[aria-current] {
   color: var(--ink);
@@ -197,6 +183,7 @@ button {
 
 .site,
 .foot,
+.topics,
 .years,
 #find {
   position: absolute;
@@ -204,6 +191,7 @@ button {
 }
 .site,
 .foot > *,
+.topics > *,
 .years > * {
   display: inline-flex;
   align-items: center;
@@ -216,13 +204,24 @@ button {
   font-weight: 700;
   font-size: 19px;
 }
+.topics,
 .years {
   left: var(--side);
-  top: 70px;
+  top: 62px;
   display: flex;
   gap: 18px;
   color: var(--soft);
   font-size: 16px;
+}
+.years {
+  top: 98px;
+  right: 0;
+  padding-right: var(--side);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.years > * {
+  flex: none;
 }
 .foot {
   left: var(--side);
@@ -233,12 +232,15 @@ button {
   font-size: 17px;
 }
 .foot > :hover,
+.topics > :hover,
+.topics [aria-pressed='true'],
 .years > :hover,
 .foot [aria-current],
 .years [aria-current] {
   color: var(--ink);
 }
 .foot [aria-current],
+.topics [aria-pressed='true'],
 .years [aria-current] {
   font-weight: 700;
 }
@@ -473,8 +475,11 @@ details[open] > summary > .tri {
     top: 8px;
     font-size: 17px;
   }
+  .topics {
+    top: 40px;
+  }
   .years {
-    top: 46px;
+    display: none;
   }
   .foot {
     bottom: 6px;
@@ -497,11 +502,11 @@ details[open] > summary > .tri {
   }
   .split {
     --row: 44px;
-    --top: 48px;
+    --top: 82px;
     --side: 22px;
     --gap: 10px;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 268px minmax(0, 1fr);
+    grid-template-rows: 296px minmax(0, 1fr);
     transition: grid-template-rows 0.25s ease;
   }
   #list {
@@ -514,11 +519,11 @@ details[open] > summary > .tri {
   .foot {
     inset: 4px var(--side) auto auto;
   }
-  .years {
-    display: none;
+  .topics {
+    top: 42px;
   }
   #find {
-    top: 52px; /* below the top bar, so the links stay in reach */
+    top: 50px; /* below the top bar, so the links stay in reach */
     inset-inline: var(--side);
     bottom: auto;
     --tall: 44px;
@@ -537,9 +542,6 @@ details[open] > summary > .tri {
   .reading .drum {
     opacity: 0;
   }
-  .reading .band {
-    right: 84px;
-  }
   .reading #wheel {
     right: 74px;
     overflow: hidden;
@@ -548,7 +550,7 @@ details[open] > summary > .tri {
     opacity: 0 !important;
     pointer-events: none;
   }
-  .reading :is(.site, #find-open, #tick) {
+  .reading :is(.site, .topics, #find-open, #tick) {
     display: none;
   }
   .reading .foot {
@@ -565,13 +567,10 @@ details[open] > summary > .tri {
   .drum {
     display: none;
   }
-  .band {
-    right: 84px;
-  }
   #wheel {
     right: 74px;
   }
-  .split :is(.site, #find-open, #tick) {
+  .split :is(.site, .topics, #find-open, #tick) {
     display: none;
   }
   .foot {
@@ -583,7 +582,7 @@ details[open] > summary > .tri {
 
 html:not(.js) {
   .drum,
-  .band,
+  .topics,
   .years,
   .foot button {
     display: none;
@@ -595,8 +594,7 @@ html:not(.js) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .split,
-  .band {
+  .split {
     transition: none;
   }
 }

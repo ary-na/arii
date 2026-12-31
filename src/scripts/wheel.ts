@@ -1,6 +1,6 @@
 /**
  * The wheel of titles. Every title is a normal link to a normal page; this
- * script curves the list, opens whichever title lands on the band, and swaps
+ * script curves the list, opens whichever title stops in the middle, and swaps
  * posts in place so the wheel keeps spinning. Without it the links still work.
  */
 
@@ -17,11 +17,17 @@ const wheel = $<HTMLElement>('#wheel')
 const stage = $<HTMLElement>('#stage')
 const status = $<HTMLElement>('#status')
 const about = $<HTMLAnchorElement>('.about')
-const links = [...wheel.querySelectorAll<HTMLAnchorElement>('a')]
-const hrefs = links.map((a) => a.getAttribute('href')!)
+const hrefOf = (a: Element) => a.getAttribute('href')!
+
+/** Every title, and the ones on the wheel now: all of them, or one topic. */
+const all = [...wheel.querySelectorAll<HTMLAnchorElement>('a')]
+let links = all
+let hrefs = all.map(hrefOf)
+let topic = ''
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
 const STEP = (21 * Math.PI) / 180 // the angle between two titles
+const EYE = 900 // how far away the eye is, in pixels
 const rowHeight = () => links[0]?.parentElement!.offsetHeight || 1
 const clamp = (i: number) => Math.max(0, Math.min(links.length - 1, i))
 const nearest = () => clamp(Math.round(wheel.scrollTop / rowHeight()))
@@ -32,22 +38,28 @@ let at = clamp(links.findIndex((a) => a.hasAttribute('aria-current')))
 
 // ---- drawing ----
 
-/** Bend the flat, scrolling list around a cylinder. */
+let bent: HTMLAnchorElement[] = [] // the few titles in sight
+let fitted = new WeakSet<Element>()
+
+/** Bend the flat, scrolling list around a cylinder. Only draws what is in sight. */
 function bend() {
   const h = rowHeight()
   const radius = h / STEP
   const top = wheel.scrollTop / h
-  links.forEach((a, i) => {
-    const d = i - top
+  const first = Math.max(0, Math.ceil(top - 1.4 / STEP))
+  const near = links.slice(first, Math.floor(top + 1.4 / STEP) + 1)
+  for (const a of bent) if (!near.includes(a)) a.style.visibility = ''
+  bent = near
+  near.forEach((a, k) => {
+    if (!fitted.has(a)) fit(a)
+    const d = first + k - top
     const angle = d * STEP
-    const seen = Math.abs(angle) < 1.5
-    a.style.visibility = seen ? '' : 'hidden'
-    if (!seen) return
-    const y = Math.sin(angle) * radius - d * h
     const z = (Math.cos(angle) - 1) * radius
+    const y = (Math.sin(angle) * radius * EYE) / (EYE - z) - d * h
+    a.style.visibility = 'visible'
     a.style.transform = calm.matches
       ? ''
-      : `translateY(${y.toFixed(2)}px) translateZ(${z.toFixed(2)}px) rotateX(${(-angle).toFixed(4)}rad)`
+      : `translateY(${y.toFixed(2)}px) perspective(${EYE}px) translateZ(${z.toFixed(2)}px) rotateX(${(-angle).toFixed(4)}rad)`
     // titles stay readable for two steps either side, then fade as they turn away
     const far = Math.abs(d)
     a.style.opacity = String(
@@ -56,21 +68,23 @@ function bend() {
   })
 }
 
-/** Shrink long titles to fit the band on one line, down to 14px. */
-function fit() {
+/** Shrink a long title to fit on one line, down to 14px. */
+function fit(a: HTMLAnchorElement) {
   const range = document.createRange()
-  for (const a of links) {
-    const was = a.style.transform
-    a.style.cssText += ';font-size:;font-weight:700;transform:none'
-    const style = getComputedStyle(a)
-    const room = a.clientWidth - parseFloat(style.paddingLeft) * 2
-    range.selectNodeContents(a)
-    const width = range.getBoundingClientRect().width
-    a.style.fontWeight = ''
-    a.style.transform = was
-    if (width > room)
-      a.style.fontSize = `${Math.max(14, (parseFloat(style.fontSize) * room) / width)}px`
-  }
+  a.style.cssText += ';font-size:;font-weight:700;transform:none'
+  const style = getComputedStyle(a)
+  const room = a.clientWidth - parseFloat(style.paddingLeft) * 2
+  range.selectNodeContents(a)
+  const width = range.getBoundingClientRect().width
+  a.style.fontWeight = ''
+  if (width > room)
+    a.style.fontSize = `${Math.max(14, (parseFloat(style.fontSize) * room) / width)}px`
+  fitted.add(a)
+}
+
+function refit() {
+  fitted = new WeakSet()
+  bend()
 }
 
 // ---- pages ----
@@ -101,11 +115,22 @@ function load(href: string) {
   return coming
 }
 
-/** Fetch the titles close to this one, so they are ready when they reach the band. */
+/** Fetch the titles close to this one, so they are ready when they reach the middle. */
 const warm = (i: number) => {
   for (const k of [i + 1, i - 1, i + 2, i - 2]) {
     if (hrefs[k]) Promise.resolve(load(hrefs[k])).catch(() => {})
   }
+}
+
+/** Point "next post" at the next title on the wheel, which may be one topic. */
+function relink(el: Element) {
+  const a = el.querySelector<HTMLAnchorElement>('.next')
+  if (!a) return
+  const next = links[hrefs.indexOf(post()) + 1]
+  a.hidden = !next
+  if (!next) return
+  a.setAttribute('href', hrefOf(next))
+  a.lastChild!.textContent = next.textContent!.trim()
 }
 
 function render(page: Page, down: boolean, focus: boolean) {
@@ -115,6 +140,7 @@ function render(page: Page, down: boolean, focus: boolean) {
   el.setAttribute('role', 'region')
   el.setAttribute('aria-label', page.label)
   el.innerHTML = page.html
+  relink(el)
   watch(el)
   stage.replaceChildren(el)
   split.classList.remove('reading')
@@ -145,9 +171,12 @@ function watch(el: HTMLElement) {
   )
 }
 
+/** The post that is open. The home page is the newest one. */
+const post = () => (open === '/' ? hrefOf(all[0]) : open)
+
 function mark() {
-  links.forEach((a, i) =>
-    hrefs[i] === open || (open === '/' && i === 0)
+  all.forEach((a) =>
+    hrefOf(a) === post()
       ? a.setAttribute('aria-current', 'page')
       : a.removeAttribute('aria-current'),
   )
@@ -224,6 +253,8 @@ function spin(i: number) {
 
 /** Open an address and bring the wheel round to it. */
 function go(href: string, { push = true, focus = false } = {}) {
+  // the home page, and anything outside the chosen topic, need the whole wheel
+  if (topic && href !== '/about/' && !hrefs.includes(href)) sort('')
   const i = href === '/' ? 0 : hrefs.indexOf(href)
   if (i < 0 && href !== '/about/') return false
   if (push && href !== open) history.pushState({ href }, '', href)
@@ -397,14 +428,46 @@ for (const type of ['pointerup', 'pointercancel'] as const)
     setTimeout(() => (dragged = false))
   })
 
-// ---- years and find ----
+// ---- topics, years and find ----
+
+const topics = [...list.querySelectorAll<HTMLElement>('.topics button')]
+
+/** Keep one topic on the wheel, or every post for ''. */
+function sort(to: string) {
+  stop()
+  topic = to
+  links = all.filter((a) => !to || a.parentElement!.dataset.topic === to)
+  hrefs = links.map(hrefOf)
+  for (const a of all) a.parentElement!.hidden = !links.includes(a)
+  for (const b of topics)
+    b.setAttribute('aria-pressed', String(b.dataset.topic === to))
+
+  const i = hrefs.indexOf(post())
+  at = Math.max(0, i)
+  if (to && i < 0) {
+    // the open post is about something else, so open the newest of these
+    history.pushState({ href: hrefs[0] }, '', hrefs[0])
+    show(hrefs[0])
+  } else {
+    mark()
+    relink(stage)
+  }
+  wheel.scrollTo({ top: at * rowHeight(), behavior: 'instant' })
+  bend()
+  if (!calm.matches)
+    wheel.firstElementChild!.animate([{ opacity: 0 }, { opacity: 1 }], 260)
+}
+
+for (const b of topics)
+  b.addEventListener('click', () =>
+    sort(b.dataset.topic === topic ? '' : b.dataset.topic!),
+  )
 
 list.querySelectorAll<HTMLElement>('.years button').forEach((b) =>
   b.addEventListener('click', () => {
-    const i = links.findIndex(
-      (a) => a.parentElement!.dataset.year === b.dataset.year,
-    )
-    if (i >= 0) go(hrefs[i])
+    const inYear = (a: Element) =>
+      a.parentElement!.dataset.year === b.dataset.year
+    go(hrefOf(links.find(inYear) ?? all.find(inYear)!))
   }),
 )
 
@@ -544,7 +607,7 @@ box.addEventListener('blur', closeFind)
 box.addEventListener('input', () => {
   const text = box.value.trim().toLowerCase()
   if (!text) return void delete find.dataset.miss
-  const titles = links.map((a) => ` ${a.textContent!.trim().toLowerCase()}`)
+  const titles = all.map((a) => ` ${a.textContent!.trim().toLowerCase()}`)
   // the start of a word first, then anywhere
   let i = titles.findIndex((t) => t.includes(` ${text}`))
   if (i < 0) i = titles.findIndex((t) => t.includes(text))
@@ -553,7 +616,7 @@ box.addEventListener('input', () => {
     status.textContent = 'no title matches'
   } else {
     delete find.dataset.miss
-    go(hrefs[i], { push: false })
+    go(hrefOf(all[i]), { push: false })
   }
 })
 box.addEventListener('keydown', (e) => {
@@ -613,11 +676,11 @@ history.replaceState({ href: open }, '')
 new ResizeObserver(() => {
   hold = true
   stop()
-  fit()
+  fitted = new WeakSet()
   wheel.scrollTop = at * rowHeight()
   bend()
   requestAnimationFrame(() => requestAnimationFrame(() => (hold = false)))
 }).observe(wheel)
-document.fonts?.ready.then(fit)
+document.fonts?.ready.then(refit)
 mark()
 warm(at)
