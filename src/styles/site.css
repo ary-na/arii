@@ -151,7 +151,7 @@ button {
   inset: var(--top) 0 0;
   padding-block: var(--clear); /* dial.ts only shows what fits between */
   overflow: clip;
-  touch-action: pan-x pinch-zoom;
+  touch-action: pinch-zoom;
 }
 #topics {
   right: auto;
@@ -177,6 +177,7 @@ button {
   backface-visibility: hidden;
   -webkit-user-select: none;
   user-select: none;
+  -webkit-touch-callout: none; /* a slow drag is not a long press */
   visibility: hidden; /* dial.ts shows the ones in sight */
 }
 #topics button {

@@ -12,11 +12,22 @@ const PUSH = 150 // how far to scroll, in pixels, to turn it by one
 const DRAG = 1.25 // how far to drag, in items, to turn it by one
 const GRIP = 3.4 // how firmly a notch holds: 1 is a smooth wheel
 const COAST = 240 // how long a throw takes to run down, in milliseconds
+const FLING = 325 // how long a flick of a finger runs on, in milliseconds
+const BOUNCE = 20 // the fastest it runs into an end, in items a second
 const ROLL = 4 // the least it rolls to bring on a new set
 const QUARTER = Math.round(Math.PI / 2 / STEP) // a quarter of the way round
 const PULL = 62 // the spring it rolls on: how hard it pulls
 const SLOW = 14 // and how much it is held back
 const RUSH = 28 // the fastest it goes round, in items a second
+
+/** What a finger does to the wheel. It has no notches to push through. */
+type Touch = {
+  pull: number // how far the finger has moved it, also past an end
+  pos: number // where the finger has it, or where it runs to after letting go
+  down: boolean
+  speed: number // in items a second
+  time: number // how long it takes to run down, or 0 to fall into place
+}
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
@@ -81,6 +92,17 @@ function notch(hand: number) {
   return i + (Math.sign(off) * (2 * Math.abs(off)) ** GRIP) / 2
 }
 
+const LAST = 1.5 // the furthest a finger can pull it past an end, in items
+
+/** Past an end the wheel gives less and less. */
+const stretch = (by: number) =>
+  Math.sign(by) * LAST * (1 - 1 / ((0.55 * Math.abs(by)) / LAST + 1))
+/** How far it was pulled to be stretched this far. */
+const loosen = (by: number) => {
+  const part = Math.min(0.95, Math.abs(by) / LAST)
+  return (Math.sign(by) * LAST * (1 / (1 - part) - 1)) / 0.55
+}
+
 export class Dial {
   at: number // the item in the middle
   dragged = false // so that letting go does not count as a click
@@ -89,6 +111,8 @@ export class Dial {
   #aim = -1 // where a click or key is taking it
   #speed = 0
   #hand: { to: number; pushed: number } | null = null
+  #touch: Touch | null = null
+  #trail: { y: number; time: number }[] = [] // where the finger was lately
   #grab: { y: number; from: number; speed: number; time: number } | null = null
   #roll: {
     way: number
@@ -162,7 +186,8 @@ export class Dial {
 
   /** Turn to an item. */
   spin(i: number) {
-    this.#hand = this.#grab = null
+    if (this.#touch) this.#speed = 0
+    this.#hand = this.#grab = this.#touch = null
     this.#aim = i
     if (calm.matches) this.#pos = i
     this.#run()
@@ -231,7 +256,7 @@ export class Dial {
   /** Stop everything, and take the copies off. */
   #lift() {
     for (const { copy } of this.#roll?.strip ?? []) copy.remove()
-    this.#roll = this.#hand = this.#grab = null
+    this.#roll = this.#hand = this.#grab = this.#touch = null
     this.#aim = -1
     this.#speed = 0
     this.el.style.filter = ''
@@ -390,7 +415,8 @@ export class Dial {
       }
     }
 
-    if (this.#hand) busy = this.#turn(this.#hand, ms, now) || busy
+    if (this.#touch) busy = this.#follow(this.#touch, ms) || busy
+    else if (this.#hand) busy = this.#turn(this.#hand, ms, now) || busy
     else if (this.#aim >= 0) {
       const [off, speed] = spring(
         this.#pos - this.#aim,
@@ -412,7 +438,7 @@ export class Dial {
     if (busy) return void requestAnimationFrame(this.#frame)
     this.#running = false
     this.#aim = -1
-    this.#hand = null
+    this.#hand = this.#touch = null
     this.on.rest()
   }
 
@@ -453,7 +479,99 @@ export class Dial {
     return false
   }
 
+  /** Stay under the finger, run on after a flick, and fall into place. */
+  #follow(touch: Touch, ms: number) {
+    if (touch.down) {
+      this.#pos = calm.matches ? Math.round(this.clamp(touch.pos)) : touch.pos
+      return true
+    }
+    if (touch.time) {
+      const left = (touch.pos - this.#pos) * Math.exp(-ms / touch.time)
+      this.#pos = touch.pos - left
+      touch.speed = (left / touch.time) * 1000
+      const over = this.#pos !== this.clamp(this.#pos)
+      if (!over && Math.abs(left) > 0.6) return true
+      // the last bit, or an end to bounce off
+      if (over) touch.speed = Math.max(-BOUNCE, Math.min(BOUNCE, touch.speed))
+      touch.pos = this.clamp(Math.round(touch.pos))
+      touch.time = 0
+      return true
+    }
+    const [off, speed] = spring(this.#pos - touch.pos, touch.speed, ms, 150, 23)
+    this.#pos = touch.pos + off
+    touch.speed = speed
+    if (Math.abs(off) > 0.003 || Math.abs(speed) > 0.03) return true
+    this.#pos = touch.pos
+    return false
+  }
+
+  /** A finger came down: the wheel stops right there, and is held. */
+  #catch(e: PointerEvent) {
+    const moving = this.#running && !this.#roll
+    this.#trail = [{ y: e.clientY, time: e.timeStamp }]
+    if (!moving) return
+    this.dragged = true // it only stops the wheel, and opens nothing
+    this.#take()
+  }
+
+  #take() {
+    this.#hand = null
+    this.#aim = -1
+    this.#speed = 0
+    const end = this.clamp(this.#pos)
+    this.#touch = {
+      pull: end + loosen(this.#pos - end),
+      pos: this.#pos,
+      down: true,
+      speed: 0,
+      time: 0,
+    }
+    this.#run()
+  }
+
+  #drag(e: PointerEvent) {
+    const last = this.#trail.at(-1)!
+    if (!this.dragged) {
+      if (Math.abs(last.y - e.clientY) < 4) return
+      this.dragged = true
+    }
+    if (!this.#touch?.down) this.#take()
+    const touch = this.#touch!
+    touch.pull += (last.y - e.clientY) / this.#row
+    const end = this.clamp(touch.pull)
+    touch.pos = end + stretch(touch.pull - end)
+    this.#trail.push({ y: e.clientY, time: e.timeStamp })
+    while (e.timeStamp - this.#trail[0].time > 90) this.#trail.shift()
+  }
+
+  #release(e: PointerEvent) {
+    const [first] = this.#trail
+    const last = this.#trail.at(-1)
+    this.#trail = []
+    const touch = this.#touch
+    if (!touch?.down || !last) return
+    touch.down = false
+    if (calm.matches) {
+      touch.pos = Math.round(this.#pos)
+      return
+    }
+    // a finger that rested before it let go does not throw
+    const time = last.time - first.time
+    if (time > 0 && e.timeStamp - last.time < 60)
+      touch.speed = (((first.y - last.y) / this.#row) * 1000) / time
+    const from = touch.pos
+    const to = from + (touch.speed * FLING) / 1000
+    // it ends on a notch, or runs into an end and bounces
+    const goal = to === this.clamp(to) ? Math.round(to) : to
+    const run = ((goal - from) / touch.speed) * 1000
+    if (from === this.clamp(from) && Math.abs(goal - from) > 0.6 && run > 0) {
+      touch.pos = goal
+      touch.time = Math.max(FLING * 0.6, Math.min(FLING * 1.6, run))
+    } else touch.pos = this.clamp(Math.round(to))
+  }
+
   #hold() {
+    this.#touch = null
     if (!this.#hand) {
       this.#aim = -1
       this.#speed = 0
@@ -483,6 +601,7 @@ export class Dial {
     this.el.addEventListener('pointerdown', (e) => {
       this.dragged = false
       if (!e.isPrimary || e.button !== 0 || this.on.closed()) return
+      if (e.pointerType !== 'mouse') return this.#catch(e)
       // a press on a wheel that is running on stops it, and is not a click
       if (this.#hand && this.#speed) {
         this.dragged = true
@@ -491,7 +610,16 @@ export class Dial {
       const from = this.#hand?.to ?? this.#pos
       this.#grab = { y: e.clientY, from, speed: 0, time: e.timeStamp }
     })
+    // the page around the wheel must not move along with a finger on it
+    this.el.addEventListener(
+      'touchmove',
+      (e) => {
+        if (this.dragged && e.cancelable) e.preventDefault()
+      },
+      { passive: false },
+    )
     addEventListener('pointermove', (e) => {
+      if (this.#trail.length && e.isPrimary) return this.#drag(e)
       const grab = this.#grab
       if (!grab || !e.isPrimary) return
       if (!this.dragged) {
@@ -508,7 +636,14 @@ export class Dial {
     })
     for (const type of ['pointerup', 'pointercancel'] as const)
       addEventListener(type, (e) => {
-        if (!this.#grab || !e.isPrimary) return
+        if (!e.isPrimary) return
+        if (this.#trail.length) {
+          this.#release(e)
+          // the click that follows a touch can take a moment to come
+          setTimeout(() => (this.dragged = this.#trail.length > 1), 80)
+          return
+        }
+        if (!this.#grab) return
         if (this.#hand && this.dragged && e.timeStamp - this.#grab.time < 60)
           this.#speed = this.#grab.speed
         this.#grab = null
