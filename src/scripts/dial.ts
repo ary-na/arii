@@ -13,7 +13,7 @@ const DRAG = 1.25 // how far to drag, in items, to turn it by one
 const GRIP = 3.4 // how firmly a notch holds: 1 is a smooth wheel
 const COAST = 240 // how long a throw takes to run down, in milliseconds
 const ROLL = 4 // the least it rolls to bring on a new set
-const HALF = Math.round(Math.PI / STEP) // half way round
+const QUARTER = Math.round(Math.PI / 2 / STEP) // a quarter of the way round
 const RUSH = 28 // the fastest it goes round, in items a second
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
@@ -125,8 +125,8 @@ export class Dial {
   }
 
   /**
-   * Put a new set on the drum, with item `at` in the middle. The drum goes half
-   * way round, with `others` going by, and stops on the new set. `way`
+   * Put a new set on the drum, with item `at` in the middle. The drum goes a
+   * quarter of the way round, with `others` going by, and stops on the new set. `way`
    * is 1 for up, -1 for down, 0 for no roll.
    */
   set(items: HTMLElement[], at: number, way: number, others = this.items) {
@@ -143,7 +143,7 @@ export class Dial {
       // the last one showing on the side the new set comes from
       const last = Math.max(...strip.map(({ d }) => d * way))
       const before = this.#before(way)
-      const far = last + Math.max(1, Math.round(HALF - last))
+      const far = last + Math.max(1, Math.round(QUARTER - last))
       const from = others.indexOf(items[this.at])
       for (let d = last + 1; d < far - before - 0.5; d++) {
         const n = from - Math.round(far - d) * way
