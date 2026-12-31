@@ -484,9 +484,8 @@ details[open] > summary > .tri {
     display: none;
   }
   #find {
-    top: 4px;
+    top: 52px; /* below the top bar, so the links stay in reach */
     bottom: auto;
-    z-index: 3;
     --tall: 44px;
   }
   .sheet {

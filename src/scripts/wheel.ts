@@ -138,6 +138,8 @@ function watch(el: HTMLElement) {
     () => {
       const reading = split.classList.contains('reading')
       split.classList.toggle('reading', el.scrollTop > (reading ? 0 : 24))
+      // the top bar has no room for the find box once the wheel is closed
+      if (!reading && finder.offsetWidth === 0) box.blur()
     },
     { passive: true },
   )
