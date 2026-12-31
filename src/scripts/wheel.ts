@@ -272,9 +272,10 @@ addEventListener('keydown', (e) => {
 // Every title sits in a notch. The wheel grips there, gives a little when you
 // push it, then clicks over to the next one. Positions are counted in titles.
 
-const PUSH = 110 // how far to scroll, in pixels, to turn the wheel one title
-const GRIP = 2.4 // how firmly a notch holds: 1 is a smooth wheel
-const COAST = 300 // how long a throw takes to run down, in milliseconds
+const PUSH = 150 // how far to scroll, in pixels, to turn the wheel one title
+const DRAG = 1.25 // how far to drag, in titles, to turn it one title
+const GRIP = 3.4 // how firmly a notch holds: 1 is a smooth wheel
+const COAST = 240 // how long a throw takes to run down, in milliseconds
 
 type Turn = {
   hand: number // where the hand has pushed the wheel to
@@ -326,7 +327,7 @@ function turn(now: number) {
       // fall back into the nearest notch, slowly while it is still being pushed
       t.speed = 0
       t.hand +=
-        (Math.round(t.hand) - t.hand) * ease(now - t.pushed < 90 ? 1500 : 80)
+        (Math.round(t.hand) - t.hand) * ease(now - t.pushed < 90 ? 3000 : 80)
     }
   }
   const goal = calm.matches ? Math.round(t.hand) : notch(t.hand)
@@ -379,7 +380,7 @@ addEventListener('pointermove', (e) => {
   }
   if (e.pointerType === 'mouse') wheel.classList.add('dragging')
   const t = start()
-  const hand = clamp(grab.hand + (grab.y - e.clientY) / rowHeight())
+  const hand = clamp(grab.hand + (grab.y - e.clientY) / rowHeight() / DRAG)
   const passed = Math.max(1, e.timeStamp - grab.time)
   grab.speed = grab.speed * 0.6 + ((hand - t.hand) / passed) * 0.4
   grab.time = e.timeStamp
