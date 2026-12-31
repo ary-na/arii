@@ -35,7 +35,7 @@ type Events = {
   /** The item in the middle changed. `aimed` when a click or key is behind it. */
   pass(i: number, way: number, aimed: boolean): void
   /** It started to turn. */
-  start(): void
+  start?(): void
   /** It came to a stop. */
   rest(): void
   tick(): void
@@ -126,12 +126,10 @@ export class Dial {
 
   #row = 1
   #middle = 0
-  #left = 0
   #wide = 0
   #reach = 0 // whole items that show either side of the middle
   #seen: HTMLElement[] = []
   #fitted = new WeakSet<Element>()
-  #words = new WeakMap<Element, { left: number; right: number }>()
   #running = false
   #time = 0
 
@@ -152,7 +150,6 @@ export class Dial {
   measure(all = true) {
     this.#row = this.items[0]?.offsetHeight || this.#row
     this.#middle = this.el.clientHeight / 2
-    this.#left = this.el.offsetLeft
     const wide = this.el.clientWidth
     if (all || wide !== this.#wide) {
       this.#wide = wide
@@ -167,21 +164,6 @@ export class Dial {
     this.#reach = this.most
     while (this.#reach > 0 && this.#edge(this.#reach) > room) this.#reach--
     this.#draw()
-  }
-
-  /** Where the words in the middle start and end, from the left of the list. */
-  get words() {
-    const item = this.items[this.at]
-    if (item && !this.#fitted.has(item)) this.#fit([item])
-    const { left = 0, right = 0 } = this.#words.get(item) ?? {}
-    return {
-      left: this.#left + left,
-      right: this.#left + right,
-    }
-  }
-
-  get turning() {
-    return this.#running
   }
 
   /** The item it is on, or on its way to. */
@@ -384,20 +366,20 @@ export class Dial {
     const sizes = items.map((item) => {
       const style = getComputedStyle(item)
       range.selectNodeContents(item)
-      const left = parseFloat(style.paddingLeft)
       return {
-        left,
-        room: item.clientWidth - left - parseFloat(style.paddingRight),
+        room:
+          item.clientWidth -
+          parseFloat(style.paddingLeft) -
+          parseFloat(style.paddingRight),
         width: range.getBoundingClientRect().width,
         font: parseFloat(style.fontSize),
       }
     })
     items.forEach((item, i) => {
-      const { left, room, width, font } = sizes[i]
+      const { room, width, font } = sizes[i]
       item.style.fontWeight = ''
       if (width > room)
         item.style.fontSize = `${Math.max(13, (font * room) / width)}px`
-      this.#words.set(item, { left, right: left + Math.min(width, room) })
       this.#fitted.add(item)
     })
   }
@@ -407,7 +389,7 @@ export class Dial {
   #run() {
     if (this.#running) return
     this.#running = true
-    this.on.start()
+    this.on.start?.()
     this.#time = 0
     requestAnimationFrame(this.#frame)
   }

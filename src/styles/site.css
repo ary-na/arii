@@ -41,6 +41,11 @@
   inherits: true;
   initial-value: #888;
 }
+@property --shade {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #888;
+}
 
 :root {
   color-scheme: light dark;
@@ -51,9 +56,11 @@
   --soft: light-dark(#55555c, #a8a8ae);
   --line: light-dark(#dfdfe3, #343438);
   --wash: light-dark(#f3f3f5, #29292c);
+  --shade: light-dark(#0000000f, #ffffff17);
   --mono: ui-monospace, Menlo, Consolas, monospace;
   transition: 0.4s ease;
-  transition-property: --paper, --desk, --front, --ink, --soft, --line, --wash;
+  transition-property:
+    --paper, --desk, --front, --ink, --soft, --line, --wash, --shade;
 }
 /* set in the head of the page from the device, and by the sun and moon */
 [data-theme='light'] {
@@ -176,23 +183,18 @@ button {
     color-mix(in oklab, var(--desk) 100%, var(--front)) 100%
   );
 }
-/* under the open category and title, drawn by underline.ts */
-.underline {
+/* a strip of shade behind the row in the middle, across both wheels, which fades out
+   at the sides. It stays put while the wheels turn through it */
+.band {
   position: absolute;
-  left: 0;
-  top: calc(50% + var(--top) / 2 + 0.27 * var(--row));
-  width: 100%;
-  height: 2px;
-  pointer-events: none;
-  will-change: opacity;
-}
-.underline i {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 100px; /* stretched by underline.ts */
-  background: var(--ink);
-  transform-origin: 0 0;
-  will-change: transform;
+  inset: calc(50% + var(--top) / 2 - var(--row) / 2) 0 auto;
+  height: var(--row);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--shade) 14% 86%,
+    transparent
+  );
 }
 /* categories on the left, titles on the right, drawn by dial.ts */
 #topics,
@@ -645,7 +647,7 @@ details[open] > summary > .tri {
     --top: 0px;
     grid-template-rows: 58px minmax(0, 1fr);
   }
-  .reading .drum {
+  .reading :is(.drum, .band) {
     opacity: 0;
   }
   /* the open category and title stay where they were on the wheel */
@@ -658,8 +660,7 @@ details[open] > summary > .tri {
   }
   /* the about page has no title on the wheel, so the site name fills the bar */
   .reading:not(:has(#wheel [aria-current])) {
-    #topics,
-    .underline {
+    #topics {
       display: none;
     }
     .site,
@@ -698,7 +699,7 @@ details[open] > summary > .tri {
     grid-template-rows: 58px minmax(0, 1fr);
   }
   .drum,
-  .underline {
+  .band {
     display: none;
   }
   #wheel {
@@ -751,7 +752,7 @@ details[open] > summary > .tri {
 
 html:not(.js) {
   .drum,
-  .underline,
+  .band,
   #topics,
   .foot button {
     display: none;

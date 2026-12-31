@@ -8,7 +8,6 @@
 import { Dial, rollOn } from './dial'
 import { lost } from './lost'
 import { pull } from './pull'
-import { Underline } from './underline'
 
 type Page = { title: string; label: string; html: string }
 
@@ -79,7 +78,6 @@ const titles = new Dial(
       show(hrefOf(titles.items[i]))
       warm(i)
     },
-    start: () => line.wake(),
     rest: settle,
     tick: () => tick(),
     closed,
@@ -96,18 +94,11 @@ const topics = new Dial(
     pass(i, way, aimed) {
       if (!aimed) pick(i, way)
     },
-    start: () => line.wake(),
     rest: settle,
     tick: () => tick(),
     closed,
   },
   names.length > 5 ? 2 : 3,
-)
-
-const line = new Underline(
-  $<HTMLElement>('.underline'),
-  () => [topics.words, titles.words],
-  () => titles.turning || topics.turning,
 )
 
 /** Roll the titles of a category onto the right wheel, and open its newest post. */
@@ -618,7 +609,6 @@ warm(titles.at)
 document.fonts.ready.then(() => {
   topics.measure()
   titles.measure()
-  new ResizeObserver(() => line.fit()).observe(titles.el)
   topics.arrive()
   titles.arrive()
   const digits = stage.querySelector<HTMLElement>('.lost')
