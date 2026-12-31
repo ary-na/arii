@@ -501,12 +501,12 @@ details[open] > summary > .tri {
     font-size: 17px;
   }
   .split {
-    --row: 44px;
+    --row: 50px;
     --top: 82px;
     --side: 22px;
     --gap: 10px;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 296px minmax(0, 1fr);
+    grid-template-rows: min(350px, 47dvh) minmax(0, 1fr);
     transition: grid-template-rows 0.25s ease;
   }
   #list {
@@ -555,6 +555,13 @@ details[open] > summary > .tri {
   }
   .reading .foot {
     top: 7px;
+  }
+}
+
+/* the smallest phones: tighter rows, so the outer titles still fit */
+@media (max-width: 540px) and (max-height: 620px) {
+  .split {
+    --row: 42px;
   }
 }
 
