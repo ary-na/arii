@@ -1,0 +1,28 @@
+---
+import { render } from 'astro:content'
+import { formatDate, getPosts, postHref, type Post } from '@/lib/posts'
+
+interface Props {
+  post: Post
+}
+const { post } = Astro.props
+const { Content } = await render(post)
+const posts = await getPosts()
+const next = posts[posts.findIndex((p) => p.id === post.id) + 1]
+---
+
+<article class="sheet">
+  <time datetime={post.data.pubDate.toISOString().slice(0, 10)}>
+    {formatDate(post.data.pubDate)}
+  </time>
+  <h1>{post.data.title}</h1>
+  <Content />
+  {
+    next && (
+      <a class="next" href={postHref(next)}>
+        <span>next post</span>
+        {next.data.title}
+      </a>
+    )
+  }
+</article>

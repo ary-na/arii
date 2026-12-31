@@ -1,8 +1,12 @@
 ---
-import Holding from '@layouts/Holding.astro'
+import PostArticle from '@components/PostArticle.astro'
+import Wheel from '@layouts/Wheel.astro'
+import { getPosts } from '@/lib/posts'
+
+// The home page is the wheel, resting on the newest post.
+const [newest] = await getPosts()
 ---
 
-<Holding title="arii.dev">
-  <p class="name">arii.dev</p>
-  <h1>redesign</h1>
-</Holding>
+<Wheel post={newest}>
+  {newest && <PostArticle post={newest} />}
+</Wheel>

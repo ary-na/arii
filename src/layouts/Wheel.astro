@@ -1,0 +1,167 @@
+---
+import '@styles/site.css'
+import { SITE_AUTHOR, SITE_DESCRIPTION, SITE_TITLE } from '@/consts'
+import { getPosts, postHref, type Post } from '@/lib/posts'
+
+interface Props {
+  title?: string
+  description?: string
+  /** The post on the page, if there is one. */
+  post?: Post
+  noindex?: boolean
+}
+const {
+  title,
+  description = SITE_DESCRIPTION,
+  post,
+  noindex = false,
+} = Astro.props
+
+const posts = await getPosts()
+const path = Astro.url.pathname
+const url = new URL(path, Astro.site)
+const fullTitle = title ? `${title} | ${SITE_TITLE}` : SITE_TITLE
+const isArticle = post !== undefined && path === postHref(post)
+const years = [...new Set(posts.map((p) => p.data.pubDate.getUTCFullYear()))]
+
+const schema = isArticle
+  ? {
+      '@context': 'https://schema.org',
+      '@type': 'BlogPosting',
+      headline: post.data.title,
+      description,
+      datePublished: post.data.pubDate.toISOString(),
+      dateModified: (post.data.updatedDate ?? post.data.pubDate).toISOString(),
+      url,
+      mainEntityOfPage: url,
+      author: {
+        '@type': 'Person',
+        name: SITE_AUTHOR,
+        url: new URL('/about/', Astro.site),
+      },
+    }
+  : {
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      name: SITE_TITLE,
+      url: Astro.site,
+      description: SITE_DESCRIPTION,
+    }
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    {
+      noindex ? (
+        <meta name="robots" content="noindex" />
+      ) : (
+        <link rel="canonical" href={url} />
+      )
+    }
+    <meta property="og:site_name" content={SITE_TITLE} />
+    <meta property="og:type" content={isArticle ? 'article' : 'website'} />
+    <meta property="og:title" content={title ?? SITE_TITLE} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={url} />
+    <meta name="twitter:card" content="summary" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link
+      rel="alternate"
+      type="application/rss+xml"
+      title={SITE_TITLE}
+      href="/rss.xml"
+    />
+    <link
+      rel="preload"
+      href="/fonts/SchibstedGrotesk-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <script is:inline>
+      document.documentElement.classList.add('js')
+    </script>
+    <script
+      is:inline
+      type="application/ld+json"
+      set:html={JSON.stringify(schema).replace(/</g, '\\u003c')}
+    />
+  </head>
+  <body>
+    <div class="split" data-href={path}>
+      <nav id="list" aria-label="posts">
+        <a class="site" href="/">{SITE_TITLE}</a>
+        {
+          years.length > 1 && (
+            <div class="years" role="group" aria-label="jump to a year">
+              {years.map((year) => (
+                <button type="button" data-year={year}>
+                  {year}
+                </button>
+              ))}
+            </div>
+          )
+        }
+        <div class="band"></div>
+        <div id="wheel" tabindex="-1">
+          <ul>
+            {
+              posts.map((p) => (
+                <li data-year={p.data.pubDate.getUTCFullYear()}>
+                  <a
+                    href={postHref(p)}
+                    draggable="false"
+                    aria-current={p.id === post?.id ? 'page' : undefined}
+                  >
+                    {p.data.title}
+                  </a>
+                </li>
+              ))
+            }
+          </ul>
+        </div>
+        <form id="find" hidden>
+          <input
+            aria-label="find a post by its title"
+            placeholder="type part of a title"
+            autocomplete="off"
+            spellcheck="false"
+            enterkeyhint="go"
+          />
+        </form>
+        <div class="foot">
+          <a
+            class="about"
+            href="/about/"
+            aria-current={path === '/about/' ? 'page' : undefined}
+          >
+            about
+          </a>
+          <button type="button" id="find-open">find</button>
+          <button type="button" id="tick" aria-pressed="false">sound</button>
+        </div>
+      </nav>
+      <main id="stage">
+        <div
+          class="page"
+          tabindex="0"
+          role="region"
+          aria-label={title ?? post?.data.title ?? 'post'}
+        >
+          <slot />
+        </div>
+      </main>
+    </div>
+    <div id="status" class="sr" role="status"></div>
+    <script>
+      import '@scripts/wheel'
+    </script>
+  </body>
+</html>

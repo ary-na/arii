@@ -1,0 +1,32 @@
+---
+title: 'removing every last bit of an app'
+description: 'Why deleting a mac app leaves files behind, and how husk finds and removes them safely.'
+pubDate: 2026-08-25
+---
+
+Dragging an app to the Trash removes the app and leaves everything else behind: caches, preferences, containers, launch agents. I made husk to find the rest.
+
+## the problem with uninstallers
+
+Most of them match folder names loosely and delete anything that looks related, which is exactly how they end up deleting the wrong thing.
+
+husk is built around a stricter idea: nothing gets removed without a stated reason, and nothing gets deleted outright.
+
+## how sure is it
+
+Every file it finds gets one of three labels.
+
+- **exact**, the app's own identifier is in the file
+- **likely**, the developer or the folder name matches exactly
+- **possible**, it only looks similar, so it is never selected for you
+
+## quarantine first
+
+Files move to a quarantine folder, and you can put them back until you decide to clear it. It is the same idea as [keeping snapshots of my config files](/blog/dotfiles/), nothing is gone until I say so.
+
+```bash
+husk scan AppCleaner
+husk restore
+```
+
+The code is on [github](https://github.com/ary-na/husk).
