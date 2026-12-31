@@ -75,7 +75,9 @@ button {
 /* ---- the two sides ---- */
 
 .split {
-  --panel: clamp(420px, 34vw, 450px); /* width of the side with the wheels */
+  /* width of the side with the wheels, leaving as much free on the other side
+     so the post can be in the middle of the window */
+  --panel: clamp(350px, 50vw - 270px, 450px);
   --row: 58px; /* height of one title on the wheel */
   --top: 0px; /* space kept above the wheel */
   --clear: 72px; /* room kept for the name above and the links below */
@@ -439,16 +441,31 @@ details[open] > summary > .tri {
   text-underline-offset: 4px;
 }
 
+/* ---- smaller laptops: a slimmer side, so the post stays in the middle ---- */
+
+@media (max-width: 1439px) {
+  .split {
+    --side: 28px;
+    --topics: 104px;
+  }
+  #topics button {
+    font-size: 16px;
+  }
+  #wheel a {
+    padding: 0 16px 0 10px;
+  }
+}
+
 /* ---- short windows, such as a phone on its side: still two sides, tighter ---- */
 
-@media (max-width: 860px), (max-height: 480px) {
+@media (max-width: 1239px), (max-height: 480px) {
   .split {
     --row: 46px;
     --side: 26px;
     --topics: 98px;
     --clear: 42px;
     --gap: 12px;
-    grid-template-columns: minmax(340px, 45vw) minmax(0, 1fr);
+    --panel: clamp(340px, 45vw, 450px);
   }
   #topics button {
     font-size: 16px;
@@ -470,23 +487,21 @@ details[open] > summary > .tri {
     bottom: 50px;
   }
   .sheet {
-    max-width: 692px;
-    margin-inline: auto;
     padding: 36px 30px 80px;
   }
 }
 
 /* ---- narrow: the wheel sits above the post, and closes to one title as you read ---- */
 
-@media (max-width: 760px) and (orientation: portrait), (max-width: 540px) {
+@media (max-width: 1239px) and (min-height: 481px), (max-width: 540px) {
   body {
     font-size: 17px;
   }
   .split {
     --row: 46px;
     --top: 48px;
-    --side: 22px;
-    --topics: 94px;
+    --side: max(22px, 50vw - 324px); /* lines up with the post */
+    --topics: calc(var(--side) + 72px);
     --clear: 2px;
     --gap: 10px;
     grid-template-columns: minmax(0, 1fr);
@@ -513,6 +528,8 @@ details[open] > summary > .tri {
     --tall: 44px;
   }
   .sheet {
+    --width: 692px;
+    margin-inline: auto;
     padding: 28px 22px 80px;
   }
   .keys div {
@@ -527,8 +544,11 @@ details[open] > summary > .tri {
     opacity: 0;
   }
   .reading #wheel {
-    left: 8px;
-    right: 74px;
+    left: calc(var(--side) - 8px);
+    right: calc(var(--side) + 52px);
+  }
+  .reading #wheel a {
+    padding-right: 8px;
   }
   .reading #wheel a:not([aria-current]) {
     opacity: 0 !important;
