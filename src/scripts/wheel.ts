@@ -325,41 +325,97 @@ const box = find.querySelector('input')!
 const finder = $<HTMLButtonElement>('#find-open')
 
 const finding = () => finder.getAttribute('aria-expanded') === 'true'
-let growing: Animation | undefined
+let bubble: Animation[] = []
 
-/** Grow the box out of the magnifying glass, or shrink it back into it. */
+/**
+ * A round bubble pops up off the magnifying glass, then stretches into the
+ * text box. Closing plays the same thing backwards, from wherever it is.
+ */
 function grow(out: boolean) {
-  growing?.cancel()
-  growing = undefined
-  if (calm.matches) return void (find.hidden = !out)
-  const box = find.getBoundingClientRect()
   const glass = finder.getBoundingClientRect()
-  const side = list.getBoundingClientRect()
-  // on narrow screens the glass can already be gone, so just close
-  if (!out && !glass.width) return void (find.hidden = true)
-  const small = {
-    left: `${glass.left - side.left}px`,
-    right: `${side.right - glass.right}px`,
-    translate: `0 ${glass.top - box.top}px`,
-    opacity: 0,
+  // on narrow screens the glass is gone while reading, so there is nothing to shrink into
+  if (calm.matches || !glass.width) {
+    find.hidden = !out
+    bubble.forEach((a) => a.cancel())
+    bubble = []
+    return
   }
-  const full = {
-    left: `${box.left - side.left}px`,
-    right: `${side.right - box.right}px`,
-    translate: '0 0',
-    opacity: 1,
-  }
-  const anim = find.animate(
-    out
-      ? [small, { opacity: 1, offset: 0.25 }, full]
-      : [full, { opacity: 1, offset: 0.7 }, small],
-    out
-      ? { duration: 320, easing: 'cubic-bezier(.2,1.1,.3,1)' }
-      : { duration: 180, easing: 'ease-in' },
-  )
-  growing = anim
-  anim.onfinish = () => {
-    if (!out) find.hidden = true
+  if (out && !bubble.length) {
+    const side = find.getBoundingClientRect()
+    const round = side.height / 2
+    const middle = glass.left + glass.width / 2 - side.left
+    const left = middle - round
+    const right = side.width - middle - round
+    const rise = glass.top + glass.height / 2 - side.top - round
+    const shut = `inset(0 ${right}px 0 ${left}px round ${round}px)`
+    const stretch = 'cubic-bezier(.3,.9,.3,1)'
+    const time = { duration: 540, fill: 'both' } as const
+    find.style.transformOrigin = `${middle}px 50%`
+    bubble = [
+      find.animate(
+        [
+          {
+            transform: `translateY(${rise}px) scale(.3)`,
+            easing: 'cubic-bezier(.3,1.45,.5,1)',
+          },
+          { transform: 'none', offset: 0.42 },
+          { transform: 'none' },
+        ],
+        time,
+      ),
+      find.animate([{ opacity: 0 }, { opacity: 1, offset: 0.14 }, {}], time),
+      find.animate(
+        [
+          { clipPath: shut },
+          { clipPath: shut, offset: 0.34, easing: stretch },
+          { clipPath: `inset(0 0 0 0 round ${round}px)` },
+        ],
+        time,
+      ),
+      find.animate(
+        [
+          { boxShadow: 'inset 0 0 0 1.5px transparent' },
+          { boxShadow: 'inset 0 0 0 1.5px transparent', offset: 0.75 },
+          {},
+        ],
+        time,
+      ),
+      // the icon and the text ride along with the left edge
+      ...[find.querySelector('.glass')!, box].map((el) =>
+        el.animate(
+          [
+            { transform: `translateX(${left}px)` },
+            {
+              transform: `translateX(${left}px)`,
+              offset: 0.34,
+              easing: stretch,
+            },
+            { transform: 'none' },
+          ],
+          time,
+        ),
+      ),
+      box.animate(
+        [
+          { opacity: 0 },
+          { opacity: 0, offset: 0.5 },
+          { opacity: 1, offset: 0.8 },
+          {},
+        ],
+        time,
+      ),
+    ]
+    bubble[0].onfinish = () => {
+      if (finding()) return
+      find.hidden = true
+      bubble.forEach((a) => a.cancel())
+      bubble = []
+    }
+  } else {
+    for (const a of bubble) {
+      a.playbackRate = out ? 1 : -1.7
+      a.play()
+    }
   }
 }
 

@@ -250,22 +250,25 @@ button {
   display: none;
 }
 #find {
+  --tall: 48px;
   inset-inline: var(--gap);
   bottom: 74px;
+  height: var(--tall);
+  border-radius: 24px;
+  background: light-dark(#fff, #2f2f33);
+  box-shadow: inset 0 0 0 1.5px var(--soft);
 }
 #find input {
   width: 100%;
-  height: 48px;
-  padding: 0 16px 0 50px;
-  border-radius: 12px;
-  outline-offset: -2px;
-  background: var(--paper);
-  box-shadow: inset 0 0 0 1px var(--line);
+  height: 100%;
+  padding: 0 20px 0 calc(var(--tall) - 2px);
+  outline: 0; /* the box itself is the focus ring */
 }
+/* centred in the bubble the box grows from */
 #find .glass {
   position: absolute;
-  left: 16px;
-  top: calc(50% - 11px);
+  left: calc((var(--tall) - 22px) / 2);
+  top: calc((var(--tall) - 22px) / 2);
   color: var(--soft);
   pointer-events: none;
 }
@@ -492,9 +495,7 @@ details[open] > summary > .tri {
     top: 4px;
     bottom: auto;
     z-index: 3;
-  }
-  #find input {
-    height: 44px;
+    --tall: 44px;
   }
   .sheet {
     padding: 28px 22px 80px;
