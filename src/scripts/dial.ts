@@ -21,7 +21,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)')
 type Events = {
   /** The item in the middle changed. `aimed` when a click or key is behind it. */
   pass(i: number, way: number, aimed: boolean): void
-  /** It came to a stop. */
+  /** It came to a stop, at least for now. */
   rest(): void
   tick(): void
   /** True while it cannot be turned. */
@@ -105,6 +105,10 @@ export class Dial {
     this.#reach = this.most
     while (this.#reach > 0 && this.#edge(this.#reach) > room) this.#reach--
     this.#draw()
+  }
+
+  get moving() {
+    return this.#running
   }
 
   /** The item it is on, or on its way to. */

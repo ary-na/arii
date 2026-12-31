@@ -75,6 +75,7 @@ button {
 /* ---- the two sides ---- */
 
 .split {
+  --panel: clamp(420px, 34vw, 450px); /* width of the side with the wheels */
   --row: 58px; /* height of one title on the wheel */
   --top: 0px; /* space kept above the wheel */
   --clear: 72px; /* room kept for the name above and the links below */
@@ -83,7 +84,7 @@ button {
   --gap: 20px; /* space either side of the find box */
   height: 100dvh;
   display: grid;
-  grid-template-columns: clamp(420px, 34vw, 450px) minmax(0, 1fr);
+  grid-template-columns: var(--panel) minmax(0, 1fr);
 }
 #list {
   position: relative;
@@ -284,9 +285,12 @@ button {
 /* ---- a post ---- */
 
 .sheet {
-  max-width: 716px;
-  margin-inline: auto;
-  padding: 76px 36px 110px 68px;
+  /* in the middle of the window, not of the space beside the wheels. It gets
+     narrower to stay there, down to 540px, and then sits next to the wheels */
+  --width: clamp(540px, 100vw - 2 * var(--panel), 692px);
+  max-width: var(--width);
+  margin-inline: max(0px, 50vw - var(--panel) - var(--width) / 2) auto;
+  padding: 76px 40px 110px;
 }
 .sheet time {
   color: var(--soft);
@@ -466,7 +470,9 @@ details[open] > summary > .tri {
     bottom: 50px;
   }
   .sheet {
-    padding: 36px 28px 80px 34px;
+    max-width: 692px;
+    margin-inline: auto;
+    padding: 36px 30px 80px;
   }
 }
 
