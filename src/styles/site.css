@@ -77,6 +77,7 @@ button {
 .split {
   --row: 58px; /* height of one title on the wheel */
   --top: 0px; /* space kept above the wheel */
+  --low: 0px; /* and below it */
   --side: 40px; /* where titles start */
   --gap: 20px; /* space either side of the find box */
   height: 100dvh;
@@ -109,7 +110,7 @@ button {
   position: absolute;
   inset: 0;
   background: radial-gradient(
-    105% min(260px, 42cqh) at 50% calc(50% + var(--top) / 2),
+    105% min(260px, 42cqh) at 50% calc(50% + (var(--top) - var(--low)) / 2),
     color-mix(in oklab, var(--desk) 0%, var(--front)) 0%,
     color-mix(in oklab, var(--desk) 1%, var(--front)) 10%,
     color-mix(in oklab, var(--desk) 6%, var(--front)) 20%,
@@ -125,7 +126,7 @@ button {
 }
 #wheel {
   position: absolute;
-  inset: var(--top) 0 0;
+  inset: var(--top) 0 var(--low);
   overflow-y: scroll;
   touch-action: pan-x pinch-zoom; /* wheel.ts turns it, so it can grip */
   scrollbar-width: none;
@@ -137,7 +138,7 @@ button {
 }
 #wheel ul {
   list-style: none;
-  padding: calc((100cqh - var(--top) - var(--row)) / 2) 0;
+  padding: calc((100cqh - var(--top) - var(--low) - var(--row)) / 2) 0;
   /* the curved titles take the clicks, not the flat rows they came from */
   pointer-events: none;
 }
@@ -207,14 +208,17 @@ button {
 .topics,
 .years {
   left: var(--side);
-  top: 62px;
   display: flex;
   gap: 18px;
   color: var(--soft);
   font-size: 16px;
 }
+/* topics sit just above the wheel and years just below it */
+.topics {
+  top: max(70px, 50cqh - 3.2 * var(--row) - 22px);
+}
 .years {
-  top: 98px;
+  bottom: max(68px, 50cqh - 3.2 * var(--row) - 22px);
   right: 0;
   padding-right: var(--side);
   overflow-x: auto;
@@ -476,10 +480,10 @@ details[open] > summary > .tri {
     font-size: 17px;
   }
   .topics {
-    top: 40px;
+    top: max(40px, 50cqh - 3.2 * var(--row) - 22px);
   }
   .years {
-    display: none;
+    bottom: max(46px, 50cqh - 3.2 * var(--row) - 22px);
   }
   .foot {
     bottom: 6px;
@@ -494,6 +498,13 @@ details[open] > summary > .tri {
   }
 }
 
+/* too short for a row of years under the wheel */
+@media (max-height: 480px) {
+  .years {
+    display: none;
+  }
+}
+
 /* ---- narrow: the wheel sits above the post, and closes to one title as you read ---- */
 
 @media (max-width: 760px) and (orientation: portrait), (max-width: 540px) {
@@ -503,10 +514,11 @@ details[open] > summary > .tri {
   .split {
     --row: 50px;
     --top: 82px;
+    --low: 40px;
     --side: 22px;
     --gap: 10px;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: min(350px, 47dvh) minmax(0, 1fr);
+    grid-template-rows: min(384px, 52dvh) minmax(0, 1fr);
     transition: grid-template-rows 0.25s ease;
   }
   #list {
@@ -521,6 +533,9 @@ details[open] > summary > .tri {
   }
   .topics {
     top: 42px;
+  }
+  .years {
+    bottom: 2px;
   }
   #find {
     top: 50px; /* below the top bar, so the links stay in reach */
@@ -537,6 +552,7 @@ details[open] > summary > .tri {
 
   .split.reading {
     --top: 0px;
+    --low: 0px;
     grid-template-rows: 58px minmax(0, 1fr);
   }
   .reading .drum {
@@ -550,7 +566,7 @@ details[open] > summary > .tri {
     opacity: 0 !important;
     pointer-events: none;
   }
-  .reading :is(.site, .topics, #find-open, #tick) {
+  .reading :is(.site, .topics, .years, #find-open, #tick) {
     display: none;
   }
   .reading .foot {
@@ -569,6 +585,7 @@ details[open] > summary > .tri {
 @media (max-width: 540px) and (max-height: 480px) {
   .split {
     --top: 0px;
+    --low: 0px;
     grid-template-rows: 58px minmax(0, 1fr);
   }
   .drum {
@@ -577,7 +594,7 @@ details[open] > summary > .tri {
   #wheel {
     right: 74px;
   }
-  .split :is(.site, .topics, #find-open, #tick) {
+  .split :is(.site, .topics, .years, #find-open, #tick) {
     display: none;
   }
   .foot {

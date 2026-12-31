@@ -111,7 +111,7 @@ const schema = isArticle
           )
         }
         {
-          years.length > 1 && (
+          years.length > 0 && (
             <div class="years" role="group" aria-label="jump to a year">
               {years.map((year) => (
                 <button type="button" data-year={year}>

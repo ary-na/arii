@@ -24,6 +24,7 @@ const all = [...wheel.querySelectorAll<HTMLAnchorElement>('a')]
 let links = all
 let hrefs = all.map(hrefOf)
 let topic = ''
+const years = [...list.querySelectorAll<HTMLElement>('.years button')]
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
 const STEP = (21 * Math.PI) / 180 // the angle between two titles
@@ -184,13 +185,15 @@ function mark() {
     ? about.setAttribute('aria-current', 'page')
     : about.removeAttribute('aria-current')
   const year = links[at]?.parentElement!.dataset.year
-  list
-    .querySelectorAll<HTMLElement>('.years button')
-    .forEach((b) =>
-      b.dataset.year === year
-        ? b.setAttribute('aria-current', 'true')
-        : b.removeAttribute('aria-current'),
-    )
+  for (const b of years) {
+    if (b.dataset.year !== year) b.removeAttribute('aria-current')
+    else if (!b.hasAttribute('aria-current')) {
+      b.setAttribute('aria-current', 'true')
+      // keep it in sight when there are more years than fit
+      const row = b.parentElement!
+      row.scrollLeft = b.offsetLeft - (row.clientWidth - b.offsetWidth) / 2
+    }
+  }
 }
 
 /** Put a page on the right. Quick spins skip pages that have not arrived yet. */
@@ -463,7 +466,7 @@ for (const b of topics)
     sort(b.dataset.topic === topic ? '' : b.dataset.topic!),
   )
 
-list.querySelectorAll<HTMLElement>('.years button').forEach((b) =>
+years.forEach((b) =>
   b.addEventListener('click', () => {
     const inYear = (a: Element) =>
       a.parentElement!.dataset.year === b.dataset.year
