@@ -23,6 +23,8 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)')
 type Events = {
   /** The item in the middle changed. `aimed` when a click or key is behind it. */
   pass(i: number, way: number, aimed: boolean): void
+  /** It started to turn. */
+  start(): void
   /** It came to a stop. */
   rest(): void
   tick(): void
@@ -103,6 +105,7 @@ export class Dial {
   #reach = 0 // whole items that show either side of the middle
   #seen: HTMLElement[] = []
   #fitted = new WeakSet<Element>()
+  #words = new WeakMap<Element, { left: number; right: number }>()
   #running = false
   #time = 0
 
@@ -131,6 +134,21 @@ export class Dial {
     this.#reach = this.most
     while (this.#reach > 0 && this.#edge(this.#reach) > room) this.#reach--
     this.#draw()
+  }
+
+  /** Where the words in the middle start and end, from the left of the list. */
+  get words() {
+    const item = this.items[this.at]
+    if (item && !this.#fitted.has(item)) this.#fit(item)
+    const { left = 0, right = 0 } = this.#words.get(item) ?? {}
+    return {
+      left: this.el.offsetLeft + left,
+      right: this.el.offsetLeft + right,
+    }
+  }
+
+  get turning() {
+    return this.#running
   }
 
   /** The item it is on, or on its way to. */
@@ -335,6 +353,8 @@ export class Dial {
     item.style.fontWeight = ''
     if (width > room)
       item.style.fontSize = `${Math.max(13, (parseFloat(style.fontSize) * room) / width)}px`
+    const left = parseFloat(style.paddingLeft)
+    this.#words.set(item, { left, right: left + Math.min(width, room) })
     this.#fitted.add(item)
   }
 
@@ -343,6 +363,7 @@ export class Dial {
   #run() {
     if (this.#running) return
     this.#running = true
+    this.on.start()
     this.#time = performance.now()
     requestAnimationFrame(this.#frame)
   }

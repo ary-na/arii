@@ -5,6 +5,7 @@
  * spinning. Without it the links still work.
  */
 
+import { Bubble } from './bubble'
 import { Dial, rollOn } from './dial'
 
 type Page = { title: string; label: string; html: string }
@@ -76,6 +77,7 @@ const titles = new Dial(
       show(hrefOf(titles.items[i]))
       warm(i)
     },
+    start: () => water.wake(),
     rest: settle,
     tick: () => tick(),
     closed,
@@ -92,11 +94,29 @@ const topics = new Dial(
     pass(i, way, aimed) {
       if (!aimed) pick(i, way)
     },
+    start: () => water.wake(),
     rest: settle,
     tick: () => tick(),
     closed,
   },
   names.length > 5 ? 2 : 3,
+)
+
+const water = new Bubble(
+  $<SVGSVGElement>('.bubble'),
+  () => {
+    const [a, b] = [topics.words, titles.words]
+    const outer = parseFloat(
+      getComputedStyle(water.el).getPropertyValue('--hold'),
+    )
+    // on small screens the words can be too close for a gap, so make a small one
+    const middle = (a.right + b.left) / 2
+    return [
+      { left: a.left - outer, right: Math.min(a.right + 12, middle - 2) },
+      { left: Math.max(b.left - 12, middle + 2), right: b.right + outer },
+    ]
+  },
+  () => titles.turning || topics.turning,
 )
 
 /** Roll the titles of a category onto the right wheel, and open its newest post. */
@@ -551,6 +571,7 @@ warm(titles.at)
 document.fonts.ready.then(() => {
   topics.measure()
   titles.measure()
+  new ResizeObserver(() => water.fit()).observe(titles.el)
   topics.arrive()
   titles.arrive()
 })
