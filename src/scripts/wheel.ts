@@ -19,14 +19,28 @@ const about = $<HTMLAnchorElement>('.about')
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 const hrefOf = (a: Element) => a.getAttribute('href')!
 
-/** Every title. The wheel may only have one category of them on it. */
+/**
+ * The order things sit in on a wheel: the first one in the middle, and the rest
+ * going out from it, below and above in turn.
+ */
+function arrange<T>(items: T[]) {
+  const above = items.filter((_, i) => i && i % 2 === 0).reverse()
+  const below = items.filter((_, i) => i % 2)
+  return [...above, ...items.slice(0, 1), ...below]
+}
+/** Where the first one ends up. */
+const middle = (items: unknown[]) =>
+  Math.max(0, Math.ceil(items.length / 2) - 1)
+
+/** Every title, newest first. The wheel may only have one category on it. */
 const all = [...document.querySelectorAll<HTMLAnchorElement>('#wheel a')]
-const names = [
+const names = arrange([
   ...document.querySelectorAll<HTMLButtonElement>('#topics button'),
-]
+])
+const everything = middle(names) // the category with all the titles
 const inTopic = (i: number) => {
   const topic = names[i]?.dataset.topic
-  return topic ? all.filter((a) => a.dataset.topic === topic) : all
+  return arrange(topic ? all.filter((a) => a.dataset.topic === topic) : all)
 }
 
 /** The page on the right. */
@@ -41,12 +55,19 @@ const place = (href: string) =>
 const closed = () =>
   split.classList.contains('reading') && finder.offsetWidth === 0
 
+/** The place of a post in a set, or of the newest one if it is not there. */
+function whereIs(href: string, items: Element[]) {
+  const i = items.findIndex((a) => hrefOf(a) === href)
+  return i < 0 ? middle(items) : i
+}
+
 // ---- the two wheels ----
 
+const start = inTopic(everything)
 const titles = new Dial(
   $<HTMLElement>('#wheel'),
-  all,
-  all.findIndex((a) => hrefOf(a) === post()),
+  start,
+  whereIs(post(), start),
   {
     pass(i, way, aimed) {
       if (!aimed) show(hrefOf(titles.items[i]), { down: way > 0 })
@@ -58,23 +79,28 @@ const titles = new Dial(
 )
 
 let picked = false // a category was turned to, and its post is not open yet
-const topics = new Dial($<HTMLElement>('#topics'), names, 0, {
-  pass(i, way, aimed) {
-    if (!aimed) pick(i, way)
+const topics = new Dial(
+  $<HTMLElement>('#topics'),
+  names,
+  everything,
+  {
+    pass(i, way, aimed) {
+      if (!aimed) pick(i, way)
+    },
+    rest() {
+      if (picked) openPicked()
+      settle()
+    },
+    tick: () => tick(),
+    closed,
   },
-  rest() {
-    if (picked) openPicked()
-    settle()
-  },
-  tick: () => tick(),
-  closed,
-})
+  true,
+)
 
 /** Roll the titles of a category onto the right wheel. */
 function pick(i: number, way: number) {
   const items = inTopic(i)
-  const here = items.findIndex((a) => hrefOf(a) === post())
-  titles.set(items, here, way, all)
+  titles.set(items, whereIs(post(), items), way, all)
   picked = true
   mark(i)
   relink(stage)
@@ -90,7 +116,7 @@ function openPicked() {
 /** Turn both wheels to a category that was clicked or needed. */
 function choose(i: number) {
   if (i === topics.goal) return
-  pick(i, Math.sign(topics.way(i)))
+  pick(i, Math.sign(i - topics.goal))
   topics.spin(i)
 }
 
@@ -142,11 +168,12 @@ const warm = (i: number) => {
   }
 }
 
-/** Point "next post" at the next title on the wheel, which may be one topic. */
+/** Point "next post" at the next title on the wheel, going out from the middle. */
 function relink(el: Element) {
   const a = el.querySelector<HTMLAnchorElement>('.next')
   if (!a) return
-  const next = titles.items[place(post()) + 1]
+  const here = place(post())
+  const next = titles.items[here + (here < middle(titles.items) ? -1 : 1)]
   a.hidden = !next
   if (!next) return
   a.setAttribute('href', hrefOf(next))
@@ -226,11 +253,11 @@ function go(href: string, { push = true, focus = false } = {}) {
   const known = all.some((a) => hrefOf(a) === wanted)
   if (!known && href !== '/about/') return false
   if (push && href !== open) history.pushState({ href }, '', href)
-  const down = titles.way(place(wanted)) >= 0
+  const down = place(wanted) >= titles.at
   show(href, { down, focus })
   if (!known) return true
   // the home page, and anything outside the category, need every title
-  if (href === '/' || place(wanted) < 0) choose(0)
+  if (href === '/' || place(wanted) < 0) choose(everything)
   picked = false
   if (place(wanted) !== titles.goal) titles.spin(place(wanted))
   else settle()
@@ -272,7 +299,7 @@ addEventListener('keydown', (e) => {
   if (step && all.length) {
     e.preventDefault()
     const dial = onTopics ? topics : titles
-    const i = dial.wrap(dial.goal + step)
+    const i = dial.clamp(dial.goal + step)
     if (dial.el.contains(target)) dial.items[i].focus({ preventScroll: true })
     if (onTopics) choose(i)
     else go(hrefOf(dial.items[i]), { push: false })
@@ -495,6 +522,8 @@ ticker.addEventListener('click', () => {
 pages.set(open, read(document))
 watch(stage.querySelector<HTMLElement>('.page')!)
 history.replaceState({ href: open }, '')
+titles.el.append(...titles.items) // so tab goes from top to bottom
+topics.el.append(...names)
 mark()
 warm(titles.at)
 document.fonts.ready.then(() => {

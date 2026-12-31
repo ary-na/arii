@@ -83,7 +83,7 @@ button {
   --gap: 20px; /* space either side of the find box */
   height: 100dvh;
   display: grid;
-  grid-template-columns: minmax(470px, 40vw) minmax(0, 1fr);
+  grid-template-columns: clamp(420px, 34vw, 450px) minmax(0, 1fr);
 }
 #list {
   position: relative;
@@ -285,6 +285,7 @@ button {
 
 .sheet {
   max-width: 716px;
+  margin-inline: auto;
   padding: 76px 36px 110px 68px;
 }
 .sheet time {

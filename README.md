@@ -26,7 +26,7 @@ draft: true
 ---
 ```
 
-- Newest posts come first on the wheel, and the newest one is the home page.
+- The newest post sits in the middle of the wheel and is the home page. Posts get older above and below it.
 - `topic` is `edit`, `make` or `organise`. These are on the left wheel.
 - Keep titles to 35 characters or fewer. The build warns about longer ones.
 - `draft: true` shows a post in `npm run dev` and leaves it out of the build. Remove the line when it's ready.
