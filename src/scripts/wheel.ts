@@ -76,20 +76,28 @@ const titles = new Dial(
     tick: () => tick(),
     closed,
   },
+  2, // so five at most
 )
 
 let picked = false // a category was turned to, and its post is not open yet
-const topics = new Dial($<HTMLElement>('#topics'), names, everything, {
-  pass(i, way, aimed) {
-    if (!aimed) pick(i, way)
+// up to five show here too, and three to a side keeps the last one in sight
+const topics = new Dial(
+  $<HTMLElement>('#topics'),
+  names,
+  everything,
+  {
+    pass(i, way, aimed) {
+      if (!aimed) pick(i, way)
+    },
+    rest() {
+      if (picked) openPicked()
+      settle()
+    },
+    tick: () => tick(),
+    closed,
   },
-  rest() {
-    if (picked) openPicked()
-    settle()
-  },
-  tick: () => tick(),
-  closed,
-})
+  names.length > 5 ? 2 : 3,
+)
 
 /** Roll the titles of a category onto the right wheel. */
 function pick(i: number, way: number) {

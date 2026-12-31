@@ -5,7 +5,6 @@
  */
 
 const STEP = (14 * Math.PI) / 180 // the angle between two items
-const MOST = 3 // items shown either side of the middle, if they fit
 const FADE = 0.6 // how much further one goes before it is gone
 const EYE = 900 // how far away the eye is, in pixels
 
@@ -75,7 +74,7 @@ export class Dial {
 
   #row = 1
   #middle = 0
-  #reach = MOST // whole items that fit either side of the middle
+  #reach = 0 // whole items that show either side of the middle
   #seen: HTMLElement[] = []
   #fitted = new WeakSet<Element>()
   #running = false
@@ -86,6 +85,7 @@ export class Dial {
     public items: HTMLElement[],
     at: number,
     readonly on: Events,
+    readonly most: number, // items to show either side of the middle, if they fit
   ) {
     this.at = this.#pos = Math.max(0, at)
     new ResizeObserver(() => this.measure()).observe(el)
@@ -102,7 +102,7 @@ export class Dial {
     const room =
       this.#middle -
       Math.max(parseFloat(style.paddingTop), parseFloat(style.paddingBottom))
-    this.#reach = MOST
+    this.#reach = this.most
     while (this.#reach > 0 && this.#edge(this.#reach) > room) this.#reach--
     this.#draw()
   }
