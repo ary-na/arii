@@ -8,7 +8,6 @@
 import { Dial, rollOn } from './dial'
 import { lost } from './lost'
 import { pull } from './pull'
-import { Underline } from './underline'
 
 type Page = { title: string; label: string; html: string }
 
@@ -79,7 +78,6 @@ const titles = new Dial(
       show(hrefOf(titles.items[i]))
       warm(i)
     },
-    start: () => line.wake(),
     rest: settle,
     tick: () => tick(),
     closed,
@@ -96,18 +94,11 @@ const topics = new Dial(
     pass(i, way, aimed) {
       if (!aimed) pick(i, way)
     },
-    start: () => line.wake(),
     rest: settle,
     tick: () => tick(),
     closed,
   },
   names.length > 5 ? 2 : 3,
-)
-
-const line = new Underline(
-  $<HTMLElement>('.underline'),
-  () => [topics.words, titles.words],
-  () => titles.turning || topics.turning,
 )
 
 /** Roll the titles of a category onto the right wheel, and open its newest post. */
@@ -332,6 +323,14 @@ function go(href: string, { push = true, focus = false } = {}) {
   return true
 }
 
+/** Back to the top of the page, and open a closed wheel there. */
+function toTop() {
+  const page = stage.firstElementChild!
+  if (page.scrollTop <= 0) return unfold()
+  opening = true
+  page.scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' })
+}
+
 document.addEventListener('click', (e) => {
   const a = (e.target as Element).closest<HTMLAnchorElement>('a[href^="/"]')
   if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
@@ -339,15 +338,13 @@ document.addEventListener('click', (e) => {
   if (a.hasAttribute('aria-current')) {
     // the open title: back to the top, which also opens a closed wheel
     e.preventDefault()
-    const page = stage.firstElementChild!
-    if (page.scrollTop <= 0) return unfold()
-    opening = true
-    page.scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' })
+    toTop()
   } else if (go(hrefOf(a), { focus: stage.contains(a) })) e.preventDefault()
 })
 
 names.forEach((name, i) =>
   name.addEventListener('click', () => {
+    if (closed()) return toTop()
     if (topics.dragged || i === topics.goal) return
     choose(i)
   }),
@@ -584,6 +581,22 @@ ticker.addEventListener('click', () => {
   tick()
 })
 
+// ---- light and dark ----
+
+const theme = $<HTMLButtonElement>('#theme')
+const night = matchMedia('(prefers-color-scheme: dark)')
+const root = document.documentElement
+
+function setTheme(dark: boolean) {
+  root.dataset.theme = dark ? 'dark' : 'light'
+  theme.setAttribute('aria-pressed', String(dark))
+  theme.title = dark ? 'switch to light' : 'switch to dark'
+}
+setTheme(root.dataset.theme === 'dark')
+// only for this visit: the site always opens the way the device is set
+theme.addEventListener('click', () => setTheme(root.dataset.theme !== 'dark'))
+night.addEventListener('change', () => setTheme(night.matches))
+
 // ---- start ----
 
 pages.set(open, read(document))
@@ -596,7 +609,6 @@ warm(titles.at)
 document.fonts.ready.then(() => {
   topics.measure()
   titles.measure()
-  new ResizeObserver(() => line.fit()).observe(titles.el)
   topics.arrive()
   titles.arrive()
   const digits = stage.querySelector<HTMLElement>('.lost')
