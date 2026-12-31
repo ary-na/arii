@@ -58,7 +58,6 @@ export class Dial {
   at: number // the item in the middle
   dragged = false // so that letting go does not count as a click
 
-  #home: number // where it opens
   #pos: number // what is in the middle, with fractions
   #aim = -1 // where a click or key is taking it
   #speed = 0
@@ -87,9 +86,7 @@ export class Dial {
     public items: HTMLElement[],
     at: number,
     readonly on: Events,
-    readonly even = false, // keep as many above as below where it opens
   ) {
-    this.#home = at
     this.at = this.#pos = Math.max(0, at)
     new ResizeObserver(() => this.measure()).observe(el)
     document.fonts?.ready.then(() => this.measure())
@@ -277,24 +274,15 @@ export class Dial {
     for (const item of this.#seen)
       if (!seen.includes(item)) item.style.visibility = ''
     this.#seen = seen
-    // with an even number of items one side has one more, so that one waits
-    // until the wheel is turned
-    const spare = this.items.length - 1
-    const odd = this.even && spare - this.#home > this.#home
-    const light = odd ? Math.min(1, Math.abs(top - this.#home)) : 1
-    seen.forEach((item, k) => {
-      const i = first + k
-      this.#place(item, i - top, i === spare ? light : 1)
-    })
+    seen.forEach((item, k) => this.#place(item, first + k - top))
   }
 
   /** Put something `d` items away from the middle of the drum. */
   #place(item: HTMLElement, d: number, light = 1) {
     const far = Math.abs(d)
     const over = Math.max(0, far - this.#reach) / FADE
-    const shows = over < 1 && light > 0
-    item.style.visibility = shows ? 'visible' : ''
-    if (!shows) return
+    item.style.visibility = over < 1 ? 'visible' : ''
+    if (over >= 1) return
     if (!this.#fitted.has(item)) this.#fit(item)
     const { y, z } = this.#curve(d)
     const top = this.#middle - this.#row / 2

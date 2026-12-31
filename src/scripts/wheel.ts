@@ -79,23 +79,17 @@ const titles = new Dial(
 )
 
 let picked = false // a category was turned to, and its post is not open yet
-const topics = new Dial(
-  $<HTMLElement>('#topics'),
-  names,
-  everything,
-  {
-    pass(i, way, aimed) {
-      if (!aimed) pick(i, way)
-    },
-    rest() {
-      if (picked) openPicked()
-      settle()
-    },
-    tick: () => tick(),
-    closed,
+const topics = new Dial($<HTMLElement>('#topics'), names, everything, {
+  pass(i, way, aimed) {
+    if (!aimed) pick(i, way)
   },
-  true,
-)
+  rest() {
+    if (picked) openPicked()
+    settle()
+  },
+  tick: () => tick(),
+  closed,
+})
 
 /** Roll the titles of a category onto the right wheel. */
 function pick(i: number, way: number) {
