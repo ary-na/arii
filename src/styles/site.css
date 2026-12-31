@@ -284,14 +284,26 @@ button {
   bottom: 74px;
   height: var(--tall);
   border-radius: 24px;
-  background: light-dark(#fff, #3b3b41);
+  --box: light-dark(#fff, #3b3b41);
+  background: var(--box);
   box-shadow: inset 0 0 0 1.5px var(--soft);
 }
 #find input {
   width: 100%;
   height: 100%;
-  padding: 0 20px;
+  padding: 0 20px 0 calc(var(--tall) - 2px);
   outline: 0; /* the box itself is the focus ring */
+}
+#find .glass {
+  position: absolute;
+  left: calc((var(--tall) - 22px) / 2);
+  top: calc((var(--tall) - 22px) / 2);
+  color: var(--soft);
+  pointer-events: none;
+}
+/* while the box is open the magnifying glass is in there */
+#find-open[aria-expanded='true'] .glass {
+  opacity: 0;
 }
 #find input::placeholder {
   color: var(--soft);

@@ -330,88 +330,107 @@ const finding = () => finder.getAttribute('aria-expanded') === 'true'
 let bubble: Animation[] = []
 
 /**
- * A round bubble pops up off the magnifying glass, then stretches into the
- * text box. Closing plays the same thing backwards, from wherever it is.
+ * The magnifying glass shrinks to a dot, the dot moves to where the box goes,
+ * and opens into it. Closing plays the same thing backwards, from wherever it is.
  */
 function grow(out: boolean) {
-  const glass = finder.getBoundingClientRect()
-  // on narrow screens the glass is gone while reading, so there is nothing to shrink into
-  if (calm.matches || !glass.width) {
+  const icon = finder.getBoundingClientRect()
+  // on narrow screens the icon is gone while reading, so there is nothing to shrink into
+  if (calm.matches || !icon.width) {
     find.hidden = !out
     bubble.forEach((a) => a.cancel())
     bubble = []
     return
   }
-  if (out && !bubble.length) {
-    const side = find.getBoundingClientRect()
-    const round = side.height / 2
-    const middle = glass.left + glass.width / 2 - side.left
-    const left = middle - round
-    const right = side.width - middle - round
-    const rise = glass.top + glass.height / 2 - side.top - round
-    const shut = `inset(0 ${right}px 0 ${left}px round ${round}px)`
-    const stretch = 'cubic-bezier(.3,.9,.3,1)'
-    const time = { duration: 540, fill: 'both' } as const
-    find.style.transformOrigin = `${middle}px 50%`
-    bubble = [
-      find.animate(
-        [
-          {
-            transform: `translateY(${rise}px) scale(.3)`,
-            easing: 'cubic-bezier(.3,1.45,.5,1)',
-          },
-          { transform: 'none', offset: 0.42 },
-          { transform: 'none' },
-        ],
-        time,
-      ),
-      find.animate([{ opacity: 0 }, { opacity: 1, offset: 0.14 }, {}], time),
-      find.animate(
-        [
-          { clipPath: shut },
-          { clipPath: shut, offset: 0.34, easing: stretch },
-          { clipPath: `inset(0 0 0 0 round ${round}px)` },
-        ],
-        time,
-      ),
-      find.animate(
-        [
-          { boxShadow: 'inset 0 0 0 1.5px transparent' },
-          { boxShadow: 'inset 0 0 0 1.5px transparent', offset: 0.75 },
-          {},
-        ],
-        time,
-      ),
-      // the text rides along with the left edge
-      box.animate(
-        [
-          { transform: `translateX(${left}px)` },
-          { transform: `translateX(${left}px)`, offset: 0.34, easing: stretch },
-          { transform: 'none' },
-        ],
-        time,
-      ),
-      box.animate(
-        [
-          { opacity: 0 },
-          { opacity: 0, offset: 0.5 },
-          { opacity: 1, offset: 0.8 },
-          {},
-        ],
-        time,
-      ),
-    ]
-    bubble[0].onfinish = () => {
-      if (finding()) return
-      find.hidden = true
-      bubble.forEach((a) => a.cancel())
-      bubble = []
-    }
-  } else {
+  if (bubble.length || !out) {
     for (const a of bubble) {
       a.playbackRate = out ? 1 : -1.7
       a.play()
     }
+    return
+  }
+
+  const side = find.getBoundingClientRect()
+  const round = side.height / 2
+  const middle = icon.left + icon.width / 2 - side.left
+  const left = middle - round
+  const rise = icon.top + icon.height / 2 - side.top - round
+  /** The part of the box that shows: a circle around the icon's column. */
+  const circle = (r: number) =>
+    `inset(${round - r}px ${side.width - middle - r}px ${round - r}px ${middle - r}px round ${round}px)`
+
+  const ROSE = 0.42 // the dot has arrived
+  const RIPE = 0.58 // the dot is a full circle
+  const glide = 'cubic-bezier(.5,0,.2,1)'
+  const swell = 'cubic-bezier(.5,0,.8,.6)'
+  const stretch = 'cubic-bezier(.2,.7,.2,1)'
+  const play = (el: Element, frames: Keyframe[]) =>
+    el.animate(frames, { duration: 640, fill: 'both' })
+
+  bubble = [
+    play(find, [
+      { transform: `translateY(${rise}px)` },
+      { transform: `translateY(${rise}px)`, offset: 0.12, easing: glide },
+      { transform: 'none', offset: ROSE },
+      { transform: 'none' },
+    ]),
+    play(find, [
+      { clipPath: circle(0), easing: 'ease-out' },
+      { clipPath: circle(5), offset: 0.14 },
+      { clipPath: circle(5), offset: ROSE - 0.04, easing: swell },
+      { clipPath: circle(round), offset: RIPE, easing: stretch },
+      { clipPath: `inset(0px 0px 0px 0px round ${round}px)` },
+    ]),
+    // the dot has the colour of the icon until it opens
+    play(find, [
+      { backgroundColor: 'var(--soft)' },
+      { backgroundColor: 'var(--soft)', offset: ROSE - 0.04 },
+      { backgroundColor: 'var(--box)', offset: RIPE },
+      { backgroundColor: 'var(--box)' },
+    ]),
+    play(find, [
+      { boxShadow: 'inset 0 0 0 1.5px transparent' },
+      { boxShadow: 'inset 0 0 0 1.5px transparent', offset: 0.8 },
+      { boxShadow: 'inset 0 0 0 1.5px var(--soft)' },
+    ]),
+    play(finder.querySelector('.glass')!, [
+      { opacity: 1, transform: 'none', easing: 'ease-in' },
+      { opacity: 0, transform: 'scale(.3)', offset: 0.14 },
+      { opacity: 0, transform: 'scale(.3)' },
+    ]),
+    play(find.querySelector('.glass')!, [
+      { opacity: 0, transform: `translateX(${left}px) scale(.3)` },
+      {
+        opacity: 0,
+        transform: `translateX(${left}px) scale(.3)`,
+        offset: ROSE,
+      },
+      {
+        opacity: 1,
+        transform: `translateX(${left}px)`,
+        offset: RIPE,
+        easing: stretch,
+      },
+      { opacity: 1, transform: 'none' },
+    ]),
+    // the text rides along with the left edge
+    play(box, [
+      { transform: `translateX(${left}px)` },
+      { transform: `translateX(${left}px)`, offset: RIPE, easing: stretch },
+      { transform: 'none' },
+    ]),
+    play(box, [
+      { opacity: 0 },
+      { opacity: 0, offset: 0.66 },
+      { opacity: 1, offset: 0.9 },
+      { opacity: 1 },
+    ]),
+  ]
+  bubble[0].onfinish = () => {
+    if (finding()) return
+    find.hidden = true
+    bubble.forEach((a) => a.cancel())
+    bubble = []
   }
 }
 
