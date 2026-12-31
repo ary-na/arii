@@ -1,7 +1,9 @@
 /**
  * A wheel you can turn: the things on it sit on a drum, each in its own notch.
  * It is drawn by hand on every frame, so scrolling, dragging, touch, clicks and
- * whole new sets of items all move the same drum. Positions are counted in items.
+ * whole new sets of items all move the same drum. It has no end: after the last
+ * item comes the first. Places on it are counted in items and called slots, so
+ * with 5 items, slots 1, 6 and -4 are all the second one.
  */
 
 const STEP = (14 * Math.PI) / 180 // the angle between two items
@@ -58,8 +60,9 @@ export class Dial {
   at: number // the item in the middle
   dragged = false // so that letting go does not count as a click
 
-  #pos: number // what is in the middle, with fractions
-  #aim = -1 // where a click or key is taking it
+  #pos: number // the slot in the middle, with fractions
+  #slot: number // the same, without them
+  #aim: number | null = null // where a click or key is taking it
   #speed = 0
   #hand: { to: number; pushed: number } | null = null
   #grab: { y: number; from: number; speed: number; time: number } | null = null
@@ -69,14 +72,15 @@ export class Dial {
     speed: number
     far: number
     pos: number // where the new set was put
-    edge: number // the new item that comes on first
+    first: number // the slots the new set has while it rolls on
+    last: number
     strip: { copy: HTMLElement; d: number }[] // what goes by before that
   } | null = null
 
   #row = 1
   #middle = 0
   #reach = MOST // whole items that fit either side of the middle
-  #seen: HTMLElement[] = []
+  #seen = new Map<HTMLElement, number>() // and how far each is from the middle
   #fitted = new WeakSet<Element>()
   #running = false
   #time = 0
@@ -87,7 +91,7 @@ export class Dial {
     at: number,
     readonly on: Events,
   ) {
-    this.at = this.#pos = Math.max(0, at)
+    this.at = this.#pos = this.#slot = Math.max(0, at)
     new ResizeObserver(() => this.measure()).observe(el)
     document.fonts?.ready.then(() => this.measure())
     this.#listen()
@@ -109,18 +113,27 @@ export class Dial {
 
   /** The item it is on, or on its way to. */
   get goal() {
-    return this.#aim < 0 ? this.at : this.#aim
+    return this.#aim === null ? this.at : this.wrap(this.#aim)
   }
 
-  clamp(i: number) {
-    return Math.max(0, Math.min(this.items.length - 1, i))
+  /** Which item is in a slot. */
+  wrap(slot: number) {
+    const n = this.items.length || 1
+    return ((slot % n) + n) % n
+  }
+
+  /** The shortest way to an item: how many steps up, or down if negative. */
+  way(i: number) {
+    const steps = this.wrap(i - this.goal)
+    return steps > this.items.length / 2 ? steps - this.items.length : steps
   }
 
   /** Turn to an item. */
   spin(i: number) {
+    const slot = (this.#aim ?? this.#slot) + this.way(i)
     this.#hand = this.#grab = null
-    this.#aim = i
-    if (calm.matches) this.#pos = i
+    this.#aim = slot
+    if (calm.matches) this.#pos = slot
     this.#run()
   }
 
@@ -138,11 +151,12 @@ export class Dial {
     const speed = this.#roll?.way === way ? this.#roll.speed : 0
     this.#lift()
     this.items = items
-    this.at = this.#pos = Math.max(0, at)
+    this.at = this.#pos = this.#slot = Math.max(0, at)
     if (strip.length) {
       // the last one showing on the side the new set comes from
       const last = Math.max(...strip.map(({ d }) => d * way))
-      const before = this.#before(way)
+      const { up, down } = this.#sides()
+      const before = way > 0 ? up : down
       const far = last + Math.max(1, Math.round(HALF - last))
       const from = others.indexOf(items[this.at])
       for (let d = last + 1; d < far - before - 0.5; d++) {
@@ -159,7 +173,7 @@ export class Dial {
         speed,
         far,
         pos: this.#pos,
-        edge: this.at - before * way,
+        ...this.#span(way),
         strip,
       }
     }
@@ -177,7 +191,7 @@ export class Dial {
       speed: 0,
       far: ROLL,
       pos: this.#pos,
-      edge: this.at - this.#before(1),
+      ...this.#span(1),
       strip: [],
     }
     this.#draw()
@@ -188,17 +202,26 @@ export class Dial {
   #lift() {
     for (const { copy } of this.#roll?.strip ?? []) copy.remove()
     this.#roll = this.#hand = this.#grab = null
-    this.#aim = -1
+    this.#aim = null
     this.#speed = 0
     this.el.style.filter = ''
   }
 
-  /** How many items come on ahead of the middle one. */
-  #before(way: number) {
-    return Math.min(
-      this.#reach,
-      way > 0 ? this.at : Math.max(0, this.items.length - 1 - this.at),
-    )
+  /** How many items show above and below the middle, each of them once. */
+  #sides() {
+    const others = Math.max(0, this.items.length - 1)
+    const up = Math.min(this.#reach, Math.floor(others / 2))
+    const down = Math.min(this.#reach, Math.ceil(others / 2))
+    return { up, down, all: up + down === others }
+  }
+
+  /** The slots a set may fill while it rolls on. */
+  #span(way: number) {
+    const { up, down, all } = this.#sides()
+    return {
+      first: way > 0 || all ? this.at - up : -Infinity,
+      last: way < 0 || all ? this.at + down : Infinity,
+    }
   }
 
   #copy(item: HTMLElement) {
@@ -214,11 +237,7 @@ export class Dial {
 
   /** Everything in sight, and how far from the middle it is. */
   #showing() {
-    const top = this.#pos + this.#rolled()
-    const items = this.#seen.map((item) => ({
-      item,
-      d: this.items.indexOf(item) - top,
-    }))
+    const items = [...this.#seen].map(([item, d]) => ({ item, d }))
     const strip = (this.#roll?.strip ?? []).map(({ copy, d }) => ({
       item: copy,
       d: this.#gone(d),
@@ -255,32 +274,43 @@ export class Dial {
 
   #draw() {
     const top = this.#pos + this.#rolled()
-    const sight = this.#reach + FADE
     const roll = this.#roll
-    let first = Math.max(0, Math.ceil(top - sight))
-    let last = Math.min(this.items.length - 1, Math.floor(top + sight))
+    let { up, down, all } = this.#sides()
     if (roll) {
-      // the new set starts where the strip ends
-      if (roll.way > 0) first = Math.max(first, roll.edge)
-      else last = Math.min(last, roll.edge)
+      up = down = this.#reach
+      all = false
       for (const { copy, d } of roll.strip) {
-        const now = this.#gone(d)
         // what is still in sight at the end melts away as the drum slows down
-        const stays = Math.abs(roll.far - d * roll.way) < sight
-        this.#place(copy, now, stays ? Math.min(1, roll.left / 5) : 1)
+        const stays = Math.abs(roll.far - d * roll.way) < this.#reach + FADE
+        const light = stays ? Math.min(1, Math.max(0, roll.left / 5)) : 1
+        this.#place(copy, this.#gone(d), this.#reach, FADE, light)
       }
     }
-    const seen = this.items.slice(first, Math.max(first, last + 1))
-    for (const item of this.#seen)
-      if (!seen.includes(item)) item.style.visibility = ''
+    // when every item shows, one leaves just as it comes back on the other side
+    const fade = all ? 0.5 : FADE
+    const seen = new Map<HTMLElement, number>()
+    const last = Math.min(top + down + fade, roll?.last ?? Infinity)
+    let slot = Math.ceil(Math.max(top - up - fade, roll?.first ?? -Infinity))
+    if (this.items.length)
+      for (; slot <= last; slot++) {
+        const item = this.items[this.wrap(slot)]
+        const d = slot - top
+        if (seen.has(item)) continue
+        seen.set(item, d)
+        this.#place(item, d, d < 0 ? up : down, fade)
+      }
+    for (const item of this.#seen.keys())
+      if (!seen.has(item)) item.style.visibility = ''
     this.#seen = seen
-    seen.forEach((item, k) => this.#place(item, first + k - top))
   }
 
-  /** Put something `d` items away from the middle of the drum. */
-  #place(item: HTMLElement, d: number, light = 1) {
+  /**
+   * Put something `d` items away from the middle of the drum. It shows in full
+   * for `reach` items, and is gone `fade` after that.
+   */
+  #place(item: HTMLElement, d: number, reach: number, fade: number, light = 1) {
     const far = Math.abs(d)
-    const over = Math.max(0, far - this.#reach) / FADE
+    const over = Math.max(0, far - reach) / fade
     item.style.visibility = over < 1 ? 'visible' : ''
     if (over >= 1) return
     if (!this.#fitted.has(item)) this.#fit(item)
@@ -290,9 +320,7 @@ export class Dial {
       ? `translateY(${(top + d * this.#row).toFixed(2)}px)`
       : `translateY(${(top + y).toFixed(2)}px) perspective(${EYE}px) translateZ(${z.toFixed(2)}px) rotateX(${(-d * STEP).toFixed(4)}rad)`
     // everything that fits stays readable, and is gone before it is cut off
-    item.style.opacity = String(
-      (1 - far * 0.035) * (1 - over) * Math.max(0, light),
-    )
+    item.style.opacity = String((1 - far * 0.035) * (1 - over) * light)
   }
 
   /** Shrink long text to fit on one line, down to 13px. */
@@ -344,7 +372,7 @@ export class Dial {
     }
 
     if (this.#hand) busy = this.#turn(this.#hand, ms, now) || busy
-    else if (this.#aim >= 0) {
+    else if (this.#aim !== null) {
       const [off, speed] = spring(
         this.#pos - this.#aim,
         this.#speed,
@@ -364,18 +392,20 @@ export class Dial {
     this.#draw()
     if (busy) return void requestAnimationFrame(this.#frame)
     this.#running = false
-    this.#aim = -1
+    this.#aim = null
     this.#hand = null
     this.on.rest()
   }
 
   #pass() {
-    const i = this.clamp(Math.round(this.#pos))
-    if (i === this.at) return
-    const way = Math.sign(i - this.at)
-    this.at = i
+    const slot = Math.round(this.#pos)
+    if (slot === this.#slot) return
+    const way = Math.sign(slot - this.#slot)
+    this.#slot = slot
+    if (this.wrap(slot) === this.at) return
+    this.at = this.wrap(slot)
     this.on.tick()
-    this.on.pass(i, way, this.#aim >= 0)
+    this.on.pass(this.at, way, this.#aim !== null)
   }
 
   /** Follow the hand, or run on after a throw. False once it is home. */
@@ -383,7 +413,7 @@ export class Dial {
     const ease = (time: number) => 1 - Math.exp(-ms / time)
     const lately = now - hand.pushed < 90
     if (!this.#grab) {
-      hand.to = this.clamp(hand.to + this.#speed * ms)
+      hand.to += this.#speed * ms
       this.#speed *= 1 - ease(COAST)
       if (Math.abs(this.#speed) < 0.003) {
         // fall back into the nearest notch, slowly while it is still being pushed
@@ -408,7 +438,7 @@ export class Dial {
 
   #hold() {
     if (!this.#hand) {
-      this.#aim = -1
+      this.#aim = null
       this.#speed = 0
       this.#hand = { to: this.#pos, pushed: performance.now() }
     }
@@ -427,7 +457,7 @@ export class Dial {
         const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1
         const hand = this.#hold()
         this.#speed = 0
-        hand.to = this.clamp(hand.to + (e.deltaY * unit) / PUSH)
+        hand.to += (e.deltaY * unit) / PUSH
         hand.pushed = performance.now()
       },
       { passive: false },
@@ -453,7 +483,7 @@ export class Dial {
       }
       if (e.pointerType === 'mouse') this.el.classList.add('dragging')
       const hand = this.#hold()
-      const to = this.clamp(grab.from + (grab.y - e.clientY) / this.#row / DRAG)
+      const to = grab.from + (grab.y - e.clientY) / this.#row / DRAG
       const ms = Math.max(1, e.timeStamp - grab.time)
       grab.speed = grab.speed * 0.6 + ((to - hand.to) / ms) * 0.4
       grab.time = e.timeStamp

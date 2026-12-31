@@ -90,7 +90,7 @@ function openPicked() {
 /** Turn both wheels to a category that was clicked or needed. */
 function choose(i: number) {
   if (i === topics.goal) return
-  pick(i, Math.sign(i - topics.goal))
+  pick(i, Math.sign(topics.way(i)))
   topics.spin(i)
 }
 
@@ -226,7 +226,7 @@ function go(href: string, { push = true, focus = false } = {}) {
   const known = all.some((a) => hrefOf(a) === wanted)
   if (!known && href !== '/about/') return false
   if (push && href !== open) history.pushState({ href }, '', href)
-  const down = place(wanted) >= titles.at
+  const down = titles.way(place(wanted)) >= 0
   show(href, { down, focus })
   if (!known) return true
   // the home page, and anything outside the category, need every title
@@ -272,7 +272,7 @@ addEventListener('keydown', (e) => {
   if (step && all.length) {
     e.preventDefault()
     const dial = onTopics ? topics : titles
-    const i = dial.clamp(dial.goal + step)
+    const i = dial.wrap(dial.goal + step)
     if (dial.el.contains(target)) dial.items[i].focus({ preventScroll: true })
     if (onTopics) choose(i)
     else go(hrefOf(dial.items[i]), { push: false })
