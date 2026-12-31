@@ -141,7 +141,7 @@ button {
   position: absolute;
   inset: var(--top) 0 0;
   overflow-y: scroll;
-  scroll-snap-type: y mandatory;
+  touch-action: pan-x pinch-zoom; /* wheel.ts turns it, so it can grip */
   scrollbar-width: none;
   overscroll-behavior: contain;
   perspective: 900px;
@@ -159,7 +159,6 @@ button {
 }
 #wheel li {
   height: var(--row);
-  scroll-snap-align: center;
   transform-style: preserve-3d;
 }
 #wheel a {

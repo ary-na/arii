@@ -195,7 +195,6 @@ function pass(i: number) {
 
 function settle() {
   aim = -1
-  wheel.style.scrollSnapType = ''
   if (hrefs.includes(open) && hrefs[at] !== open) show(hrefs[at])
   if (history.state?.href !== open)
     history.replaceState({ href: open }, '', open)
@@ -210,14 +209,13 @@ wheel.addEventListener(
     if (hold) return
     pass(nearest())
     clearTimeout(resting)
-    if (!drag) resting = window.setTimeout(settle, 140)
+    if (!turning) resting = window.setTimeout(settle, 140)
   },
   { passive: true },
 )
-for (const type of ['wheel', 'touchstart'])
-  wheel.addEventListener(type, () => (aim = -1), { passive: true })
 
 function spin(i: number) {
+  stop()
   const top = i * rowHeight()
   if (Math.abs(wheel.scrollTop - top) < 1) return settle()
   aim = i
@@ -269,44 +267,131 @@ addEventListener('keydown', (e) => {
   }
 })
 
-// dragging with a mouse; touch and trackpads scroll the wheel natively
-let drag: { y: number; top: number; speed: number; time: number } | null = null
+// ---- turning by hand ----
+//
+// Every title sits in a notch. The wheel grips there, gives a little when you
+// push it, then clicks over to the next one. Positions are counted in titles.
+
+const PUSH = 110 // how far to scroll, in pixels, to turn the wheel one title
+const GRIP = 2.4 // how firmly a notch holds: 1 is a smooth wheel
+const COAST = 300 // how long a throw takes to run down, in milliseconds
+
+type Turn = {
+  hand: number // where the hand has pushed the wheel to
+  seen: number // where the wheel is drawn, always a little behind
+  speed: number // titles per millisecond, after a throw
+  pushed: number // when the hand last pushed
+  time: number
+}
+let turning: Turn | null = null
+let grab: { y: number; hand: number; speed: number; time: number } | null = null
 let dragged = false
+
+/** Hold back anything close to a title, and hurry through the gap between two. */
+function notch(hand: number) {
+  const i = Math.round(hand)
+  const off = hand - i
+  return i + (Math.sign(off) * (2 * Math.abs(off)) ** GRIP) / 2
+}
+
+function start() {
+  clearTimeout(resting)
+  aim = -1
+  if (turning) return turning
+  const seen = wheel.scrollTop / rowHeight()
+  wheel.scrollTo({ top: wheel.scrollTop, behavior: 'instant' })
+  const now = performance.now()
+  turning = { hand: seen, seen, speed: 0, pushed: now, time: now }
+  requestAnimationFrame(turn)
+  return turning
+}
+
+/** Let something else move the wheel. */
+function stop() {
+  turning = null
+  grab = null
+  wheel.classList.remove('dragging')
+}
+
+function turn(now: number) {
+  const t = turning
+  if (!t) return
+  const passed = Math.min(50, Math.max(0, now - t.time))
+  t.time = now
+  const ease = (ms: number) => 1 - Math.exp(-passed / ms)
+  if (!grab) {
+    t.hand = clamp(t.hand + t.speed * passed)
+    t.speed *= 1 - ease(COAST)
+    if (Math.abs(t.speed) < 0.003) {
+      // fall back into the nearest notch, slowly while it is still being pushed
+      t.speed = 0
+      t.hand +=
+        (Math.round(t.hand) - t.hand) * ease(now - t.pushed < 90 ? 1500 : 80)
+    }
+  }
+  const goal = calm.matches ? Math.round(t.hand) : notch(t.hand)
+  t.seen += (goal - t.seen) * (calm.matches ? 1 : ease(45))
+  const home = Math.round(t.hand)
+  const done =
+    !grab &&
+    !t.speed &&
+    now - t.pushed > 90 &&
+    Math.abs(t.seen - home) < 0.004 &&
+    Math.abs(t.hand - home) < 0.05
+  wheel.scrollTop = (done ? home : t.seen) * rowHeight()
+  if (!done) return void requestAnimationFrame(turn)
+  turning = null
+  pass(home)
+  settle()
+}
+
+wheel.addEventListener(
+  'wheel',
+  (e) => {
+    // leave zooming and sideways swipes alone
+    if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return
+    e.preventDefault()
+    if (getComputedStyle(wheel).overflowY === 'hidden') return
+    const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1
+    const t = start()
+    t.speed = 0
+    t.hand = clamp(t.hand + (e.deltaY * unit) / PUSH)
+    t.pushed = performance.now()
+  },
+  { passive: false },
+)
 
 wheel.addEventListener('pointerdown', (e) => {
   dragged = false
-  if (e.pointerType !== 'mouse' || e.button !== 0) return
-  drag = { y: e.clientY, top: wheel.scrollTop, speed: 0, time: e.timeStamp }
+  if (!e.isPrimary || e.button !== 0) return
+  if (getComputedStyle(wheel).overflowY === 'hidden') return
+  // a press on a moving wheel stops it, and is not a click on a title
+  if (turning?.speed) dragged = true
+  if (turning) turning.speed = 0
+  const hand = turning?.hand ?? wheel.scrollTop / rowHeight()
+  grab = { y: e.clientY, hand, speed: 0, time: e.timeStamp }
 })
 addEventListener('pointermove', (e) => {
-  if (!drag) return
-  const top = drag.top + drag.y - e.clientY
+  if (!grab || !e.isPrimary) return
   if (!dragged) {
-    if (Math.abs(drag.y - e.clientY) < 5) return
+    if (Math.abs(grab.y - e.clientY) < 5) return
     dragged = true
-    aim = -1
-    wheel.classList.add('dragging')
-    wheel.style.scrollSnapType = 'none'
   }
-  const passed = Math.max(1, e.timeStamp - drag.time)
-  drag.speed = drag.speed * 0.6 + ((top - wheel.scrollTop) / passed) * 0.4
-  drag.time = e.timeStamp
-  wheel.scrollTop = top
+  if (e.pointerType === 'mouse') wheel.classList.add('dragging')
+  const t = start()
+  const hand = clamp(grab.hand + (grab.y - e.clientY) / rowHeight())
+  const passed = Math.max(1, e.timeStamp - grab.time)
+  grab.speed = grab.speed * 0.6 + ((hand - t.hand) / passed) * 0.4
+  grab.time = e.timeStamp
+  t.hand = hand
 })
 for (const type of ['pointerup', 'pointercancel'] as const)
   addEventListener(type, (e) => {
-    if (!drag) return
-    const throwTo = e.timeStamp - drag.time < 60 ? drag.speed * 220 : 0
-    drag = null
-    if (!dragged) return
+    if (!grab || !e.isPrimary) return
+    if (turning && dragged && e.timeStamp - grab.time < 60)
+      turning.speed = grab.speed
+    grab = null
     wheel.classList.remove('dragging')
-    const i = clamp(Math.round((wheel.scrollTop + throwTo) / rowHeight()))
-    wheel.scrollTo({
-      top: i * rowHeight(),
-      behavior: calm.matches ? 'auto' : 'smooth',
-    })
-    clearTimeout(resting)
-    resting = window.setTimeout(settle, 140)
     // the click that follows a drag comes before this runs
     setTimeout(() => (dragged = false))
   })
@@ -526,6 +611,7 @@ watch(stage.querySelector<HTMLElement>('.page')!)
 history.replaceState({ href: open }, '')
 new ResizeObserver(() => {
   hold = true
+  stop()
   fit()
   wheel.scrollTop = at * rowHeight()
   bend()
