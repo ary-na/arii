@@ -1,0 +1,56 @@
+---
+title: 'your time capsule is still useful'
+description: 'How to keep backing up your Mac to an AirPort Time Capsule on macOS 27, using the free TimeCapsuleSMB app.'
+pubDate: 2027-01-01
+topic: organise
+---
+
+It's been a while since Apple stopped making the Time Capsule, but you'd be surprised how good it still is as a backup for your Mac. If something happens to your Mac, your data is sitting safely on another device.
+
+## what changed
+
+Time Capsules share their disk using AFP, an old Apple file sharing protocol. [macOS 27 dropped support for it](https://support.apple.com/en-us/102423), so a Mac on that version can no longer back up to one.
+
+The workaround is [TimeCapsuleSMB](https://github.com/jamesyc/TimeCapsuleSMB), a free app by [James Chang](https://github.com/jamesyc) that installs a modern version of SMB, the protocol Macs use now, on the Time Capsule itself. It doesn't erase the backups you already have.
+
+## install the app
+
+You need macOS 14 or later. Install it with Homebrew, or download it from [the project page](https://github.com/jamesyc/TimeCapsuleSMB/releases/latest).
+
+```bash
+brew install --cask jamesyc/tap/timecapsulesmb
+```
+
+## set it up
+
+1. Open AirPort Utility, set up your Time Capsule and give it a password.
+2. Open TimeCapsuleSMB and add your Time Capsule using that password.
+3. Click Install / Update Samba and wait for it to finish. The Time Capsule will restart along the way.
+
+## no airport utility on your mac?
+
+Apple stopped including it with macOS 27, so a new Mac may not have it. You only need it to set up the Time Capsule and give it a password, so you have a few options:
+
+- If your Time Capsule is already set up and you know its password, skip AirPort Utility and go straight to TimeCapsuleSMB.
+- Use a Mac with macOS 26 or earlier to set the password, then come back to your own Mac for the rest.
+- Use [AirPort Utility on an iPhone or iPad](https://apps.apple.com/app/airport-utility/id427276530). It's still in the App Store. I'd had it before, so I got it back with the cloud button, but I'm not sure it still downloads if you've never had it.
+
+## if you have a flat time capsule
+
+There are two shapes of Time Capsule. If yours is the tall one, you can skip this part.
+
+If yours is flat, it forgets to start the new software each time it restarts. To fix that, open the Maintenance tab in the app and install the boot hook. You only do this once.
+
+Keep it plugged in until that finishes. Losing power halfway could break it for good.
+
+## start backing up
+
+Open Time Machine in System Settings and add your Time Capsule as a backup disk. If the old one is still in the list, remove it first. Your backups stay on the disk.
+
+If it asks for a name, type `admin`, then use the same password. After that, Time Machine does the rest.
+
+## before you rely on it
+
+This is a community project, not something Apple supports, so keep it on your home network only. The drive inside is also getting old, so keep a second copy of anything you can't lose.
+
+Reusing old tech feels amazing. If you have one lying around, use it, you'll appreciate it.
