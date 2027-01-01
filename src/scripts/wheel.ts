@@ -5,6 +5,7 @@
  * spinning. Without it the links still work.
  */
 
+import { copyButtons } from './copy'
 import { Dial, rollOn } from './dial'
 import { lost } from './lost'
 import { pull } from './pull'
@@ -267,6 +268,7 @@ function watch(el: HTMLElement) {
   for (const stop of ['touchstart', 'wheel'])
     el.addEventListener(stop, () => (opening = false), { passive: true })
   pull(el, closed, unfold)
+  copyButtons(el, (text) => (status.textContent = text))
 }
 
 let marked: Element[] = []
