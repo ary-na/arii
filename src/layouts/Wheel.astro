@@ -2,6 +2,7 @@
 import '@styles/site.css'
 import {
   EMPTY_TITLE,
+  HOME_TITLE,
   SITE_AUTHOR,
   SITE_DESCRIPTION,
   SITE_TITLE,
@@ -26,7 +27,14 @@ const {
 const posts = await getPosts()
 const path = Astro.url.pathname
 const url = new URL(path, Astro.site)
-const fullTitle = title ? `${title} | ${SITE_TITLE}` : SITE_TITLE
+const fullTitle = title ? `${title} | ${SITE_TITLE}` : HOME_TITLE
+// for shared links; change the number along with the picture
+const picture = new URL('/share.png?v=1', Astro.site)
+const author = {
+  '@type': 'Person',
+  name: SITE_AUTHOR,
+  url: new URL('/about/', Astro.site),
+}
 const isArticle = post !== undefined && path === postHref(post)
 const topics = TOPICS.filter((t) => posts.some((p) => p.data.topic === t))
 
@@ -40,23 +48,29 @@ const schema = isArticle
       dateModified: (post.data.updatedDate ?? post.data.pubDate).toISOString(),
       url,
       mainEntityOfPage: url,
-      author: {
-        '@type': 'Person',
-        name: SITE_AUTHOR,
-        url: new URL('/about/', Astro.site),
-      },
+      image: picture,
+      inLanguage: 'en-AU',
+      author,
     }
-  : {
-      '@context': 'https://schema.org',
-      '@type': 'WebSite',
-      name: SITE_TITLE,
-      url: Astro.site,
-      description: SITE_DESCRIPTION,
-    }
+  : path === '/about/'
+    ? {
+        '@context': 'https://schema.org',
+        '@type': 'ProfilePage',
+        url,
+        mainEntity: { ...author, sameAs: ['https://github.com/ary-na'] },
+      }
+    : {
+        '@context': 'https://schema.org',
+        '@type': 'WebSite',
+        name: SITE_TITLE,
+        url: Astro.site,
+        description: SITE_DESCRIPTION,
+        inLanguage: 'en-AU',
+      }
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en-AU">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -66,7 +80,10 @@ const schema = isArticle
       noindex ? (
         <meta name="robots" content="noindex" />
       ) : (
-        <link rel="canonical" href={url} />
+        <>
+          <meta name="robots" content="max-image-preview:large" />
+          <link rel="canonical" href={url} />
+        </>
       )
     }
     <meta property="og:site_name" content={SITE_TITLE} />
@@ -74,7 +91,27 @@ const schema = isArticle
     <meta property="og:title" content={title ?? SITE_TITLE} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={url} />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:locale" content="en_AU" />
+    <meta property="og:image" content={picture} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="arii.dev on a wheel of categories" />
+    {
+      isArticle && (
+        <>
+          <meta
+            property="article:published_time"
+            content={post.data.pubDate.toISOString()}
+          />
+          <meta
+            property="article:modified_time"
+            content={(post.data.updatedDate ?? post.data.pubDate).toISOString()}
+          />
+          <meta property="article:section" content={post.data.topic} />
+        </>
+      )
+    }
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="color-scheme" content="light dark" />
     {
       /* kept for a year by browsers, so change the number along with the icon */

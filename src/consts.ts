@@ -1,6 +1,8 @@
 export const SITE_TITLE = 'arii.dev'
 export const SITE_DESCRIPTION =
   'Notes on how I edit, make and organise things, mostly on a mac.'
+/** What the home page is called in search results. */
+export const HOME_TITLE = 'arii.dev | notes on how i edit, make and organise'
 export const SITE_AUTHOR = 'Arian Najafi Yamchelo'
 
 /** What a post is about, in the order they appear above the wheel. */

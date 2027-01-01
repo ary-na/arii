@@ -30,6 +30,8 @@ The site is about the posts, not the author: nothing about Arian outside `/about
 
 **Styles.** One file, `src/styles/site.css`, inlined into each page. Light and dark colours are `light-dark()` pairs on `:root` and always open in the system setting, set as `data-theme` in the head before anything is drawn. The sun and moon (`#theme`) switches it for the visit only; the choice is not kept, on purpose. Layout sizes are custom properties on `.split`. There are three layouts: wide, short (tighter, still two sides), and under 1240px (wheel above the post, closing to one category and title while reading and staying closed until a firm pull from the top, `src/scripts/pull.ts`, or a tap on either). The post is always in the middle of the whole window, which is why the side with the wheels gets slimmer on small laptops; only a phone on its side is too small for that. Every title that shows must stay at 4.5:1 contrast and fit on one line.
 
+**Search.** `Wheel.astro` prints everything search engines and shared links read: title, description, one canonical address, dates, structured data and `public/share.png` (1200x630, change `?v=` with it). `astro.config.ts` puts each post's date in the sitemap.
+
 **Font.** Schibsted Grotesk, self-hosted in `public/fonts` and preloaded in `Wheel.astro`.
 
 **Path aliases** are in `tsconfig.json` only; Astro reads them from there.
