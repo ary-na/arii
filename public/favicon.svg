@@ -1,20 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <!-- the two wheels: a category and a title in the middle, others turning away -->
+  <!-- the two wheels: a category and a title in the middle, others turning away.
+       even numbers keep the edges sharp at tab size -->
   <style>
-    .tile { fill: #e9e9ed }
-    .ink { fill: #1b1b1e }
+    .tile { fill: #1b1b1e }
+    .ink { fill: #fff }
     @media (prefers-color-scheme: dark) {
-      .tile { fill: #2b2b30 }
-      .ink { fill: #f4f4f2 }
+      .tile { fill: #f4f4f2 }
+      .ink { fill: #1b1b1e }
     }
   </style>
   <rect class="tile" width="32" height="32" rx="7"/>
   <g class="ink">
-    <g opacity=".45">
-      <rect x="8" y="6" width="4" height="4" rx="2"/>
-      <rect x="14" y="6" width="11" height="4" rx="2"/>
-      <rect x="8" y="22" width="4" height="4" rx="2"/>
-      <rect x="14" y="22" width="11" height="4" rx="2"/>
+    <g opacity="0.5">
+      <rect x="6" y="4" width="6" height="6" rx="3"/>
+      <rect x="14" y="4" width="12" height="6" rx="3"/>
+      <rect x="6" y="22" width="6" height="6" rx="3"/>
+      <rect x="14" y="22" width="12" height="6" rx="3"/>
     </g>
     <rect x="4" y="12" width="8" height="8" rx="4"/>
     <rect x="14" y="12" width="14" height="8" rx="4"/>
