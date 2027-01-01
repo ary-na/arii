@@ -7,6 +7,8 @@ const blog = defineCollection({
   loader: glob({ base: './src/content/blog', pattern: '**/*.{md,mdx}' }),
   schema: z.object({
     title: z.string(),
+    /** What search engines show instead, when people look for other words. */
+    searchTitle: z.string().optional(),
     /** One sentence for search results and shared links. Not shown on the page. */
     description: z.string(),
     pubDate: z.coerce.date(),

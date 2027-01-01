@@ -27,15 +27,16 @@ const {
 const posts = await getPosts()
 const path = Astro.url.pathname
 const url = new URL(path, Astro.site)
-const fullTitle = title ? `${title} | ${SITE_TITLE}` : HOME_TITLE
+const isArticle = post !== undefined && path === postHref(post)
+const searchTitle = (isArticle && post?.data.searchTitle) || title
+const fullTitle = searchTitle ? `${searchTitle} | ${SITE_TITLE}` : HOME_TITLE
 // for shared links; change the number along with the picture
-const picture = new URL('/share.png?v=1', Astro.site)
+const picture = new URL('/share.png?v=2', Astro.site)
 const author = {
   '@type': 'Person',
   name: SITE_AUTHOR,
   url: new URL('/about/', Astro.site),
 }
-const isArticle = post !== undefined && path === postHref(post)
 const topics = TOPICS.filter((t) => posts.some((p) => p.data.topic === t))
 
 const schema = isArticle
