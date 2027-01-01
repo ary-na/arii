@@ -419,7 +419,7 @@ button {
   font-weight: 700;
   letter-spacing: -0.012em;
 }
-.sheet :is(p, ul, ol, dl, pre, blockquote, figure),
+.sheet :is(p, ul, ol, dl, pre, blockquote, figure, .code),
 .tree {
   margin: 0 0 1.1em;
 }
@@ -478,6 +478,52 @@ pre code {
   background: none;
   font-size: inherit;
   overflow-wrap: normal;
+}
+/* the copy button has its own place beside the code, so it never covers it */
+.code {
+  display: flex;
+  align-items: flex-start;
+  border-radius: 8px;
+  background: var(--wash);
+}
+.sheet .code pre {
+  flex: 1;
+  margin: 0;
+  padding-right: 6px;
+  background: none;
+}
+.copy {
+  position: sticky;
+  top: 6px;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 6px 4px 6px 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--soft);
+  cursor: pointer;
+}
+.copy:is(:hover, .copied) {
+  color: var(--ink);
+}
+.copy path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: opacity 0.2s;
+}
+.copy .done,
+.copied .sheets {
+  opacity: 0;
+}
+.copied .done {
+  opacity: 1;
 }
 .keys div {
   display: grid;
