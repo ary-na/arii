@@ -426,6 +426,12 @@ button {
 .sheet :is(ul, ol) {
   padding-left: 1.15em;
 }
+.sheet ol {
+  padding-left: 1.4em;
+}
+.sheet ol ::marker {
+  font-variant-numeric: normal;
+}
 .sheet img {
   display: block;
   max-width: 100%;
