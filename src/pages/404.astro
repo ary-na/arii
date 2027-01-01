@@ -1,5 +1,8 @@
 ---
 import Wheel from '@layouts/Wheel.astro'
+import { getPosts } from '@/lib/posts'
+
+const empty = (await getPosts()).length === 0
 
 // three small wheels that spin to 4 0 4, twice round so there is a full turn to make
 const digits = [...'01234567890123456789']
@@ -21,9 +24,20 @@ const digits = [...'01234567890123456789']
     <h1>this page isn't on the wheel</h1>
     <p>
       It may have been one of the old posts, which came down when the site
-      changed. Turn the wheel to another title, or <a href="/"
-        >start with the newest post</a
-      >.
+      changed.{' '}
+      {
+        empty ? (
+          <>
+            There is nothing new yet, but you can{' '}
+            <a href="/">go to the home page</a>.
+          </>
+        ) : (
+          <>
+            Turn the wheel to another title, or{' '}
+            <a href="/">start with the newest post</a>.
+          </>
+        )
+      }
     </p>
   </article>
 </Wheel>

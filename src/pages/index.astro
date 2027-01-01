@@ -1,6 +1,7 @@
 ---
 import PostArticle from '@components/PostArticle.astro'
 import Wheel from '@layouts/Wheel.astro'
+import { EMPTY_TITLE } from '@/consts'
 import { getPosts } from '@/lib/posts'
 
 // The home page is the wheel, resting on the newest post.
@@ -8,5 +9,14 @@ const [newest] = await getPosts()
 ---
 
 <Wheel post={newest}>
-  {newest && <PostArticle post={newest} />}
+  {
+    newest ? (
+      <PostArticle post={newest} />
+    ) : (
+      <article class="sheet">
+        <h1>{EMPTY_TITLE}</h1>
+        <p>The first post is on its way.</p>
+      </article>
+    )
+  }
 </Wheel>

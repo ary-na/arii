@@ -8,3 +8,6 @@ export const TOPICS = ['edit', 'make', 'organise'] as const
 
 /** Longer titles still work, but the wheel has to shrink them to fit. */
 export const TITLE_LIMIT = 35
+
+/** The one title on the wheel while there are no posts. */
+export const EMPTY_TITLE = 'nothing here yet'

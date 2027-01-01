@@ -1,6 +1,12 @@
 ---
 import '@styles/site.css'
-import { SITE_AUTHOR, SITE_DESCRIPTION, SITE_TITLE, TOPICS } from '@/consts'
+import {
+  EMPTY_TITLE,
+  SITE_AUTHOR,
+  SITE_DESCRIPTION,
+  SITE_TITLE,
+  TOPICS,
+} from '@/consts'
 import { getPosts, postHref, type Post } from '@/lib/posts'
 
 interface Props {
@@ -125,6 +131,17 @@ const schema = isArticle
         </div>
         <div id="wheel" role="group" aria-label="titles">
           {
+            posts.length === 0 && (
+              <a
+                href="/"
+                draggable="false"
+                aria-current={path === '/' ? 'page' : undefined}
+              >
+                {EMPTY_TITLE}
+              </a>
+            )
+          }
+          {
             posts.map((p) => (
               <a
                 href={postHref(p)}
@@ -224,7 +241,7 @@ const schema = isArticle
           class="page"
           tabindex="0"
           role="region"
-          aria-label={title ?? post?.data.title ?? 'post'}
+          aria-label={title ?? post?.data.title ?? EMPTY_TITLE}
         >
           <slot />
         </div>
