@@ -1,4 +1,23 @@
-<svg width="580" height="580" viewBox="0 0 580 580" fill="none" xmlns="http://www.w3.org/2000/svg">
-<rect width="580" height="580" fill="#3450C7"/>
-<path d="M515 64V514H65V214H215V364H365V214H215V64H515Z" fill="black"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- the two wheels: a category and a title in the middle, others turning away.
+       favicon.ico has its own 16px drawing, set on whole pixels -->
+  <style>
+    .tile { fill: #1b1b1e }
+    .ink { fill: #fff }
+    @media (prefers-color-scheme: dark) {
+      .tile { fill: #f4f4f2 }
+      .ink { fill: #1b1b1e }
+    }
+  </style>
+  <rect class="tile" width="32" height="32" rx="7"/>
+  <g class="ink">
+    <g opacity="0.5">
+      <rect x="7" y="4.5" width="5" height="5" rx="2.5"/>
+      <rect x="14" y="4.5" width="11" height="5" rx="2.5"/>
+      <rect x="7" y="22.5" width="5" height="5" rx="2.5"/>
+      <rect x="14" y="22.5" width="11" height="5" rx="2.5"/>
+    </g>
+    <rect x="3" y="11.5" width="9" height="9" rx="4.5"/>
+    <rect x="14" y="11.5" width="15" height="9" rx="4.5"/>
+  </g>
 </svg>

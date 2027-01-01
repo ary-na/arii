@@ -70,8 +70,12 @@ const schema = isArticle
     <meta property="og:url" content={url} />
     <meta name="twitter:card" content="summary" />
     <meta name="color-scheme" content="light dark" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="icon" href="/favicon.ico" sizes="any" />
+    {
+      /* kept for a year by browsers, so change the number along with the icon */
+    }
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />
+    <link rel="icon" href="/favicon.ico?v=2" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2" />
     <link
       rel="alternate"
       type="application/rss+xml"
