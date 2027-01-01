@@ -28,7 +28,7 @@ draft: true
 
 - The newest post sits in the middle of the wheel and is the home page. Posts get older above and below it.
 - `searchTitle` is optional: a title for Google when people search for other words than the ones on the page.
-- `topic` is `make`, `organise` or `automate`. These are on the left wheel.
+- `topic` is `make`, `organise`, `automate` or `setup`. These are on the left wheel.
 - Keep titles to 35 characters or fewer. The build warns about longer ones.
 - `draft: true` shows a post in `npm run dev` and leaves it out of the build. Remove the line when it's ready.
 - `Keys.astro` draws keyboard shortcuts and `Folders.astro` draws a folder.
