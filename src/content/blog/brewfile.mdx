@@ -1,0 +1,94 @@
+---
+title: 'all your mac apps in one command'
+searchTitle: 'how to use a brewfile to install your mac apps'
+description: 'How to save every app on your Mac to a Brewfile, including App Store apps, and install them all again with one command.'
+pubDate: 2027-01-02
+topic: setup
+---
+
+You can install all your apps on a new MacBook with a single command, using a Brewfile. Make one now and keep it somewhere safe, so when you reset your Mac or buy a new one, your apps and libraries are ready to come back, even the ones from the App Store.
+
+## what a brewfile is
+
+It's a small text file that lists what you have installed. [Homebrew](https://brew.sh), a free tool that installs apps from the Terminal, reads the list and installs everything on it.
+
+```ruby
+brew "git"
+cask "firefox"
+mas "Xcode", id: 497799835
+```
+
+- `brew` is for command line tools and libraries.
+- `cask` is for normal Mac apps.
+- `mas` is for apps from the App Store.
+
+## make your brewfile
+
+If you don't have Homebrew yet, install it first. When it finishes, it may show you a couple more commands to run, so don't close the window too early.
+
+```bash
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+```
+
+Then install [mas](https://github.com/mas-cli/mas), a free tool by Andrew Naylor and Ross Goldberg that lets Homebrew see your App Store apps. Without it, they get left out of the list.
+
+```bash
+brew install mas
+```
+
+Now save everything to a file called Brewfile in your home folder.
+
+```bash
+brew bundle dump --file=~/Brewfile
+```
+
+## add the apps it missed
+
+Homebrew only lists the apps it installed itself and the ones from the App Store. If you downloaded an app from a website, it won't be there.
+
+Search for the app to find its name:
+
+```bash
+brew search --cask firefox
+```
+
+Then add it to your Brewfile:
+
+```bash
+brew bundle add --cask firefox --file=~/Brewfile
+```
+
+## keep it somewhere safe
+
+Don't leave the only copy on the Mac you're about to erase. I'd put it in a private GitHub repo, but iCloud Drive or a USB stick works too.
+
+When you install something new, save the list again. This replaces the old file, so add back any apps you put in yourself.
+
+```bash
+brew bundle dump --force --file=~/Brewfile
+```
+
+## install everything on a new mac
+
+1. Sign in to the App Store with the same Apple Account.
+2. Install Homebrew.
+3. Copy your Brewfile to your home folder.
+4. Run this one command:
+
+```bash
+brew bundle --file=~/Brewfile
+```
+
+It can take a while, and it may ask for your password along the way. If something fails, run it again and it skips what you already have.
+
+To check that nothing is missing:
+
+```bash
+brew bundle check --verbose --file=~/Brewfile
+```
+
+## what it doesn't do
+
+It brings back your apps, not your files or settings, so you still need a backup. [An old Time Capsule](/blog/time-capsule/) works well for that. Apps you paid for need to be bought already on the same Apple Account, and iPhone or iPad apps on your Mac aren't included.
+
+It only takes a few minutes to make one, and you'll be glad you did the next time you open a new Mac.
